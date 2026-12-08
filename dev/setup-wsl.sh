@@ -183,7 +183,7 @@ cat <<EOF
   Verify report:      $REPORT
 
   Start the app:      cd $DEST/admin && npm run dev
-                      (second terminal for background jobs:  cd $DEST/admin && npm run work:all)
+                      (starts the web app AND the background workers; Ctrl+C stops both)
   Open in Windows:    http://localhost:8080
 
   Start Claude Code:  cd $DEST && claude

@@ -51,4 +51,4 @@ Dashboard: a prominent "Ask the AI Assistant" box, plus tiles for knowledge base
 7. Deployment: own images, compose, installer, updater
 
 ## Dev commands (in `admin/`)
-`npm run dev` (app on :8080) · `npm run work:all` (queue workers) · `npm run typecheck` · `npm run test:unit` · `npm run build` · dev DB: `docker compose -f dev/docker-compose.dev.yml up -d` (from repo root)
+`npm run dev` (app on :8080 plus queue workers, via `scripts/dev.mjs`) · `npm run dev:web` / `npm run work:all` (each alone) · `npm run typecheck` · `npm run test:unit` · `npm run build` · dev DB: `docker compose -f dev/docker-compose.dev.yml up -d` (from repo root)
