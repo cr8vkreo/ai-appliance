@@ -13,8 +13,9 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import NotificationsProvider from '~/providers/NotificationProvider'
 import { ThemeProvider } from '~/providers/ThemeProvider'
 import { UsePageProps } from '../../types/system'
+import { BRAND } from '~/lib/brand'
 
-const appName = import.meta.env.VITE_APP_NAME || 'Project NOMAD'
+const appName = BRAND.name
 const queryClient = new QueryClient()
 
 // Patch the global crypto object for non-HTTPS/localhost contexts
@@ -26,7 +27,7 @@ if (!window.crypto?.randomUUID) {
 }
 
 createInertiaApp({
-  progress: { color: '#424420' },
+  progress: { color: '#2563eb' },
 
   title: (title) => `${title} - ${appName}`,
 

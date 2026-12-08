@@ -55,15 +55,15 @@ export default function NomadMdModal({ aiAssistantName, onClose }: NomadMdModalP
     mutationFn: (value: string) => api.saveNomadMd(value),
     onSuccess: (result) => {
       if (!result?.success) {
-        addNotification({ type: 'error', message: 'Failed to save NOMAD.md.' })
+        addNotification({ type: 'error', message: 'Failed to save assistant instructions.' })
         return
       }
-      addNotification({ type: 'success', message: 'NOMAD.md saved. It applies to new messages.' })
+      addNotification({ type: 'success', message: 'Assistant instructions saved. They apply to new messages.' })
       queryClient.invalidateQueries({ queryKey: ['nomad-md'] })
       onClose()
     },
     onError: (error: any) => {
-      addNotification({ type: 'error', message: error?.message || 'Failed to save NOMAD.md.' })
+      addNotification({ type: 'error', message: error?.message || 'Failed to save assistant instructions.' })
     },
   })
 
@@ -74,7 +74,7 @@ export default function NomadMdModal({ aiAssistantName, onClose }: NomadMdModalP
       <div className="bg-surface-primary rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         <div className="flex items-center justify-between p-6 border-b border-border-subtle shrink-0">
           <div>
-            <h2 className="text-2xl font-semibold text-text-primary">NOMAD.md</h2>
+            <h2 className="text-2xl font-semibold text-text-primary">Assistant Instructions</h2>
             <p className="text-sm text-text-muted mt-1">
               Custom instructions passed to {assistantName} as a system prompt on every chat.
             </p>

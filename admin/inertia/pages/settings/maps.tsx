@@ -298,7 +298,7 @@ export default function MapsManager(props: {
   return (
     <SettingsLayout>
       <Head title="Maps Manager" />
-      <div className="xl:pl-72 w-full">
+      <div className="w-full min-w-0">
         <main className="px-12 py-6">
           <div className="flex items-center justify-between">
             <div className="flex flex-col">

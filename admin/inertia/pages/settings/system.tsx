@@ -48,7 +48,7 @@ export default function SettingsPage(props: {
   return (
     <SettingsLayout>
       <Head title="System Information" />
-      <div className="xl:pl-72 w-full">
+      <div className="w-full min-w-0">
         <main className="px-6 lg:px-12 py-6 lg:py-8">
           <div className="mb-8">
             <h1 className="text-4xl font-bold text-desert-green mb-2">System Information</h1>
@@ -147,7 +147,7 @@ export default function SettingsPage(props: {
                     title="No GPU acceleration available"
                     message={`${
                       info.gpuHealth.gpuVendor === 'intel' ? 'An Intel' : 'A'
-                    } GPU is present, but NOMAD can only accelerate the AI Assistant on NVIDIA (CUDA) and AMD (ROCm) hardware. Inference will run on the CPU, so expect lower throughput than the hardware suggests.`}
+                    } GPU is present, but the appliance can only accelerate the AI Assistant on NVIDIA (CUDA) and AMD (ROCm) hardware. Inference will run on the CPU, so expect lower throughput than the hardware suggests.`}
                     variant="bordered"
                   />
                 </div>

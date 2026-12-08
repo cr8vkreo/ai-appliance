@@ -61,7 +61,7 @@ const SYSTEM_ITEMS = [
     to: '/easy-setup',
     target: '',
     description:
-      'Not sure where to start? Use the setup wizard to quickly configure your NOMAD!',
+      'Not sure where to start? Use the setup wizard to configure your appliance.',
     icon: <IconBolt size={48} />,
     installed: true,
     displayOrder: 50,
@@ -81,7 +81,7 @@ const SYSTEM_ITEMS = [
     label: 'Docs',
     to: '/docs/home',
     target: '',
-    description: 'Read Project NOMAD manuals and guides',
+    description: 'Read the user guides',
     icon: <IconHelp size={48} />,
     installed: true,
     displayOrder: 52,
@@ -91,7 +91,7 @@ const SYSTEM_ITEMS = [
     label: 'Settings',
     to: '/settings/system',
     target: '',
-    description: 'Configure your NOMAD settings',
+    description: 'Configure your appliance',
     icon: <IconSettings size={48} />,
     installed: true,
     displayOrder: 53,
@@ -225,12 +225,12 @@ export default function Home(props: {
 
   return (
     <AppLayout>
-      <Head title="Command Center" />
+      <Head title="Dashboard" />
       {
         updateInfo?.updateAvailable && (
           <div className='flex justify-center items-center p-4 w-full'>
             <Alert
-              title="An update is available for Project NOMAD!"
+              title="An update is available!"
               type="info-inverted"
               variant="solid"
               className="w-full"
@@ -291,7 +291,7 @@ export default function Home(props: {
               {isLinkTile && (
                 <span
                   className={`absolute top-2 left-2 ${tileColor.marker}`}
-                  title="A shortcut you added. NOMAD does not manage this."
+                  title="A shortcut you added. The appliance does not manage this."
                 >
                   <IconExternalLink size={16} />
                 </span>

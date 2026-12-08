@@ -128,8 +128,8 @@ export default function ZimPage() {
 
   return (
     <SettingsLayout>
-      <Head title="Content Manager | Project NOMAD" />
-      <div className="xl:pl-72 w-full">
+      <Head title="Content Manager" />
+      <div className="w-full min-w-0">
         <main className="px-12 py-6">
           <div className="flex items-center justify-between gap-4">
             <div className="flex flex-col">
@@ -151,7 +151,7 @@ export default function ZimPage() {
                   variant="secondary"
                   icon={'IconRefresh'}
                   loading={rescanMutation.isPending}
-                  title="Rebuild the Kiwix library index from the files on disk. Use this after manually adding ZIM files outside of NOMAD."
+                  title="Rebuild the Kiwix library index from the files on disk. Use this after manually adding ZIM files outside of the appliance."
                   onClick={() => rescanMutation.mutate()}
                 >
                   Rescan Library

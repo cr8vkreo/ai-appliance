@@ -595,7 +595,7 @@ export default function Chat({
       <div
         className={classNames(
           'flex border border-border-subtle overflow-hidden shadow-sm w-full',
-          isInModal ? 'h-full rounded-lg' : 'h-screen'
+          isInModal ? 'h-full rounded-lg' : 'h-full'
         )}
       >
         <ChatSidebar

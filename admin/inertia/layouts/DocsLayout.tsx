@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import StyledSidebar from '~/components/StyledSidebar'
+import AppShell from '~/layouts/AppShell'
+import SectionNav from '~/components/layout/SectionNav'
 import api from '~/lib/api'
 
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
@@ -13,18 +14,15 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
 
   const items = useMemo(() => {
     if (isLoading || !data) return []
-
-    return data.map((doc) => ({
-      name: doc.title,
-      href: `/docs/${doc.slug}`,
-      current: false,
-    }))
+    return data.map((doc) => ({ name: doc.title, href: `/docs/${doc.slug}` }))
   }, [data, isLoading])
 
   return (
-    <div className="min-h-screen flex flex-row bg-desert-white">
-      <StyledSidebar title="Documentation" items={items} />
-      {children}
-    </div>
+    <AppShell>
+      <div className="flex min-h-screen flex-col xl:flex-row bg-desert-white">
+        <SectionNav title="User Guides" groups={[{ items }]} />
+        {children}
+      </div>
+    </AppShell>
   )
 }

@@ -11,12 +11,13 @@ import logger from '@adonisjs/core/services/logger'
 export default class ChatsController {
   constructor(private chatService: ChatService, private systemService: SystemService) {}
 
-  async inertia({ inertia, response }: HttpContext) {
+  async inertia({ inertia }: HttpContext) {
     const aiAssistantInstalled = await this.systemService.checkServiceInstalled(SERVICE_NAMES.OLLAMA)
     if (!aiAssistantInstalled) {
-      return response.status(404).json({ error: 'AI Assistant service not installed' })
+      // The AI Assistant is a main navigation item, so show a setup page instead of an error.
+      return inertia.render('ai-setup-required')
     }
-    
+
     const chatSuggestionsEnabled = await KVStore.getValue('chat.suggestionsEnabled')
     return inertia.render('chat', {
       settings: {

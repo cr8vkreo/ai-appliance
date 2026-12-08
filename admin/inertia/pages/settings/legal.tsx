@@ -4,14 +4,18 @@ import SettingsLayout from '~/layouts/SettingsLayout'
 export default function LegalPage() {
   return (
     <SettingsLayout>
-      <Head title="Legal Notices | Project NOMAD" />
-      <div className="xl:pl-72 w-full">
+      <Head title="Legal Notices" />
+      <div className="w-full min-w-0">
         <main className="px-12 py-6 max-w-4xl">
           <h1 className="text-4xl font-semibold mb-8">Legal Notices</h1>
 
           {/* License Agreement */}
           <section className="mb-10">
             <h2 className="text-2xl font-semibold mb-4">License Agreement</h2>
+            <p className="text-text-primary mb-3">
+              This product is a modified version of Project NOMAD&trade;, an open source project by
+              Crosstalk Solutions, LLC. It is not affiliated with or endorsed by Crosstalk Solutions.
+            </p>
             <p className="text-text-primary mb-3">Copyright 2024-2026 Crosstalk Solutions, LLC</p>
             <p className="text-text-primary mb-3">
               Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);

@@ -12,10 +12,11 @@ import {
   IconMovie,
   IconSettings,
   IconWand,
-  IconZoom
+  IconZoom,
 } from '@tabler/icons-react'
 import { usePage } from '@inertiajs/react'
-import StyledSidebar from '~/components/StyledSidebar'
+import AppShell from '~/layouts/AppShell'
+import SectionNav, { SectionNavGroup } from '~/components/layout/SectionNav'
 import { getServiceLink } from '~/lib/navigation'
 import useServiceInstalledStatus from '~/hooks/useServiceInstalledStatus'
 import useCreatorPacks from '~/hooks/useCreatorPacks'
@@ -33,38 +34,53 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   // set in Advanced settings so the link works behind a reverse proxy / local DNS.
   const { data: serviceLogsUrlSetting } = useSystemSetting({ key: 'ui.serviceLogsUrl' })
 
-  const navigation = [
-    ...(aiAssistantInstallStatus.isInstalled ? [{ name: aiAssistantName, href: '/settings/models', icon: IconWand, current: false }] : []),
-    { name: 'Supply Depot', href: '/supply-depot', icon: IconBox, current: false },
-    { name: 'Benchmark', href: '/settings/benchmark', icon: IconChartBar, current: false },
-    { name: 'Content Explorer', href: '/settings/zim/remote-explorer', icon: IconZoom, current: false },
-    { name: 'Content Manager', href: '/settings/zim', icon: IconFolder, current: false },
-    ...(creatorPacksConfigured ? [{ name: 'Creator Packs', href: '/settings/creator-packs', icon: IconMovie, current: false }] : []),
-    { name: 'Maps Manager', href: '/settings/maps', icon: IconMapRoute, current: false },
+  const groups: SectionNavGroup[] = [
     {
-      name: 'Service Logs & Metrics',
-      href: getServiceLink('9999', serviceLogsUrlSetting?.value),
-      icon: IconDashboard,
-      current: false,
-      target: '_blank',
+      label: 'General',
+      items: [
+        ...(aiAssistantInstallStatus.isInstalled
+          ? [{ name: aiAssistantName, href: '/settings/models', icon: IconWand }]
+          : []),
+        { name: 'Apps', href: '/supply-depot', icon: IconBox },
+        { name: 'Content Explorer', href: '/settings/zim/remote-explorer', icon: IconZoom },
+        { name: 'Content Manager', href: '/settings/zim', icon: IconFolder },
+        ...(creatorPacksConfigured
+          ? [{ name: 'Creator Packs', href: '/settings/creator-packs', icon: IconMovie }]
+          : []),
+        { name: 'Maps Manager', href: '/settings/maps', icon: IconMapRoute },
+        { name: 'Benchmark', href: '/settings/benchmark', icon: IconChartBar },
+      ],
     },
     {
-      name: 'Check for Updates',
-      href: '/settings/update',
-      icon: IconArrowBigUpLines,
-      current: false,
+      label: 'System',
+      items: [
+        { name: 'System', href: '/settings/system', icon: IconSettings },
+        { name: 'Updates', href: '/settings/update', icon: IconArrowBigUpLines },
+      ],
     },
-    { name: 'System', href: '/settings/system', icon: IconSettings, current: false },
-    { name: 'Advanced', href: '/settings/advanced', icon: IconAdjustments, current: false },
-    { name: 'API Reference', href: '/reference', icon: IconCode, current: false },
-    { name: 'Support the Project', href: '/settings/support', icon: IconHeart, current: false },
-    { name: 'Legal Notices', href: '/settings/legal', icon: IconGavel, current: false },
+    {
+      label: 'Advanced',
+      items: [
+        { name: 'Advanced', href: '/settings/advanced', icon: IconAdjustments },
+        {
+          name: 'Service Logs & Metrics',
+          href: getServiceLink('9999', serviceLogsUrlSetting?.value),
+          icon: IconDashboard,
+          target: '_blank',
+        },
+        { name: 'API Reference', href: '/reference', icon: IconCode },
+        { name: 'Support the Project', href: '/settings/support', icon: IconHeart },
+        { name: 'Legal Notices', href: '/settings/legal', icon: IconGavel },
+      ],
+    },
   ]
 
   return (
-    <div className="min-h-screen flex flex-row bg-surface-secondary/90">
-      <StyledSidebar title="Settings" items={navigation} />
-      {children}
-    </div>
+    <AppShell>
+      <div className="flex min-h-screen flex-col xl:flex-row">
+        <SectionNav title="Settings" groups={groups} />
+        {children}
+      </div>
+    </AppShell>
   )
 }

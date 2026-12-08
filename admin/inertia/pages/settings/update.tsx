@@ -234,7 +234,7 @@ export default function SystemUpdatePage(props: { system: Props }) {
   return (
     <SettingsLayout>
       <Head title="System Update" />
-      <div className="xl:pl-72 w-full">
+      <div className="w-full min-w-0">
         <main className="px-6 lg:px-12 py-6 lg:py-8">
           <div className="mb-8">
             <h1 className="text-4xl font-bold text-desert-green mb-2">System Update</h1>

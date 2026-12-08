@@ -6,7 +6,7 @@ export default function SupportPage() {
   return (
     <SettingsLayout>
       <Head title="Support the Project | Project NOMAD" />
-      <div className="xl:pl-72 w-full">
+      <div className="w-full min-w-0">
         <main className="px-12 py-6 max-w-4xl">
           <h1 className="text-4xl font-semibold mb-4">Support the Project</h1>
           <p className="text-text-muted mb-10 text-lg">

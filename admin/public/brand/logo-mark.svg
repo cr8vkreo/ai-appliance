@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AI Appliance">
+  <rect width="64" height="64" rx="14" fill="#2563eb"/>
+  <!-- Four-point spark: "AI" -->
+  <path d="M32 12 C33.6 24.5 39.5 30.4 52 32 C39.5 33.6 33.6 39.5 32 52 C30.4 39.5 24.5 33.6 12 32 C24.5 30.4 30.4 24.5 32 12 Z" fill="#ffffff"/>
+  <circle cx="47" cy="17" r="3.5" fill="#ffffff" fill-opacity="0.75"/>
+</svg>

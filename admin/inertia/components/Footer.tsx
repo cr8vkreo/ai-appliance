@@ -4,6 +4,7 @@ import { UsePageProps } from '../../types/system'
 import ThemeToggle from '~/components/ThemeToggle'
 import { IconBug } from '@tabler/icons-react'
 import DebugInfoModal from './DebugInfoModal'
+import { BRAND } from '~/lib/brand'
 
 export default function Footer() {
   const { appVersion } = usePage().props as unknown as UsePageProps
@@ -13,7 +14,7 @@ export default function Footer() {
     <footer>
       <div className="flex items-center justify-center gap-3 border-t border-border-subtle py-4">
         <p className="text-sm/6 text-text-secondary">
-          Project NOMAD&trade; Command Center v{appVersion}
+          {BRAND.name} v{appVersion}
         </p>
         <span className="text-gray-300">|</span>
         <button

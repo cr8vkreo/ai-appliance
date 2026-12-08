@@ -20,7 +20,7 @@ import {
   IconTrash,
   IconWorld,
 } from '@tabler/icons-react'
-import AppLayout from '~/layouts/AppLayout'
+import SettingsLayout from '~/layouts/SettingsLayout'
 import DynamicIcon, { DynamicIconName } from '~/components/DynamicIcon'
 import StyledButton from '~/components/StyledButton'
 import StyledModal from '~/components/StyledModal'
@@ -357,12 +357,12 @@ export default function SupplyDepotPage(props: { system: { services: ServiceSlim
     (preflight?.portConflicts.length ?? 0) > 0 || (preflight?.resourceWarnings.length ?? 0) > 0
 
   return (
-    <AppLayout>
-      <Head title="Supply Depot" />
+    <SettingsLayout>
+      <Head title="Apps" />
 
       {loading && !modal && <LoadingSpinner fullscreen text="Working..." />}
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="w-full min-w-0 max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
         {!isOnline && (
           <Alert
             title="No internet connection. You may not be able to download files."
@@ -817,7 +817,7 @@ export default function SupplyDepotPage(props: { system: { services: ServiceSlim
         onSaved={handleUrlSaved}
         showError={showError}
       />
-    </AppLayout>
+    </SettingsLayout>
   )
 }
 

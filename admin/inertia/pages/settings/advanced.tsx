@@ -125,8 +125,8 @@ export default function AdvancedPage(props: {
 
   return (
     <SettingsLayout>
-      <Head title="Advanced Settings | Project NOMAD" />
-      <div className="xl:pl-72 w-full">
+      <Head title="Advanced Settings" />
+      <div className="w-full min-w-0">
         <main className="px-12 py-6">
           <h1 className="text-4xl font-semibold mb-4">Advanced</h1>
           <p className="text-text-muted mb-4">
@@ -137,7 +137,7 @@ export default function AdvancedPage(props: {
           <StyledSectionHeader title="Connectivity" className="mt-8 mb-4" />
           <div className="bg-surface-primary rounded-lg border-2 border-border-subtle p-6">
             <p className="text-sm text-text-secondary mb-4">
-              NOMAD periodically checks whether it can reach the internet. By default it probes
+              The appliance periodically checks whether it can reach the internet. By default it probes
               Cloudflare's utility endpoint with a few fallbacks. Set a custom endpoint below if your
               network blocks the defaults. Leave blank to use the built-in defaults.
             </p>
@@ -184,7 +184,7 @@ export default function AdvancedPage(props: {
           <StyledSectionHeader title="Reverse Proxy" className="mt-8 mb-4" />
           <div className="bg-surface-primary rounded-lg border-2 border-border-subtle p-6">
             <p className="text-sm text-text-secondary mb-4">
-              If you reach NOMAD through a reverse proxy or a local DNS name, enter the address of
+              If you reach the appliance through a reverse proxy or a local DNS name, enter the address of
               the &ldquo;Service Logs &amp; Metrics&rdquo; page here. Leave blank to use the default
               (port 9999 on this server).
             </p>
