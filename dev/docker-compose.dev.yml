@@ -1,0 +1,31 @@
+# Development-only database + cache for the AI Appliance admin app.
+# The app itself runs directly with Node (npm run dev) so code changes reload instantly.
+# Ports bind to 127.0.0.1 only. Data persists in named volumes; remove with:
+#   docker compose -f dev/docker-compose.dev.yml down -v
+name: appliance-dev
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: appliance-dev-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: nomad
+    ports:
+      - "127.0.0.1:${DEV_MYSQL_PORT:-3306}:3306"
+    volumes:
+      - appliance-dev-mysql:/var/lib/mysql
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: appliance-dev-redis
+    ports:
+      - "127.0.0.1:${DEV_REDIS_PORT:-6379}:6379"
+    volumes:
+      - appliance-dev-redis:/data
+    restart: unless-stopped
+
+volumes:
+  appliance-dev-mysql:
+  appliance-dev-redis:
