@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased
+## Version 2.0.0 - December 9, 2026
 
 ### Features
 - **Workspace**: a new layout with light and dark themes, a left-hand menu, and a Dashboard with an "Ask the AI Assistant" box and status tiles.
