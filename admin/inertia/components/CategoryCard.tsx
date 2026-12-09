@@ -76,7 +76,7 @@ const CategoryCard: React.FC<CategoryCardProps> = ({ category, selectedTier, onC
               <span className="text-lime-400 text-sm ml-1">
                 {badgeTier.name}
                 {badgeStatus === 'downloading' &&
-                  (category.downloadingTierIndexing ? ' (indexing)' : ' (downloading)')}
+                  ' (downloading)'}
               </span>
             </div>
           ) : (

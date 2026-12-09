@@ -1,12 +1,9 @@
 import { inject } from '@adonisjs/core'
 import { QueueService } from './queue_service.js'
 import { RunDownloadJob } from '#jobs/run_download_job'
-import { RunExtractPmtilesJob } from '#jobs/run_extract_pmtiles_job'
-import type { RunExtractPmtilesJobParams } from '#jobs/run_extract_pmtiles_job'
 import { DownloadModelJob } from '#jobs/download_model_job'
-import { DownloadDrugDataJob } from '#jobs/download_drug_data_job'
 import { DownloadJobWithProgress, DownloadProgressData, RunDownloadJobParams } from '../../types/downloads.js'
-import type { Job, Queue } from 'bullmq'
+import type { Job } from 'bullmq'
 import { normalize } from 'path'
 import { deleteFileIfExists } from '../utils/fs.js'
 import transmit from '@adonisjs/transmit/services/main'
@@ -56,11 +53,9 @@ export class DownloadService {
   }
 
   async listDownloadJobs(filetype?: string): Promise<DownloadJobWithProgress[]> {
-    const [fileTagged, extractTagged, modelTagged, drugTagged] = await Promise.all([
+    const [fileTagged, modelTagged] = await Promise.all([
       this.fetchJobsWithStates(RunDownloadJob.queue),
-      this.fetchJobsWithStates(RunExtractPmtilesJob.queue),
       this.fetchJobsWithStates(DownloadModelJob.queue),
-      this.fetchJobsWithStates(DownloadDrugDataJob.queue),
     ])
 
     const fileDownloads = fileTagged.map(({ job, state }) => {
@@ -80,23 +75,6 @@ export class DownloadService {
       }
     })
 
-    const extractDownloads = extractTagged.map(({ job, state }) => {
-      const parsed = this.parseProgress(job.progress)
-      return {
-        jobId: job.id!.toString(),
-        url: job.data.sourceUrl,
-        progress: parsed.percent,
-        filepath: job.data.outputFilepath ? normalize(job.data.outputFilepath) : '',
-        filetype: job.data.filetype || 'map',
-        title: job.data.title || undefined,
-        downloadedBytes: parsed.downloadedBytes,
-        totalBytes: parsed.totalBytes || job.data.estimatedBytes || undefined,
-        lastProgressTime: parsed.lastProgressTime,
-        status: state,
-        failedReason: job.failedReason || undefined,
-      }
-    })
-
     const modelDownloads = modelTagged.map(({ job }) => ({
       jobId: job.id!.toString(),
       url: job.data.modelName || 'Unknown Model',
@@ -107,40 +85,7 @@ export class DownloadService {
       failedReason: job.failedReason || undefined,
     }))
 
-    // FDA drug dataset — DOWNLOAD phase only, collapsed to ONE card. The job fans
-    // the manifest's N partitions into continuations under AUTO-GENERATED jobIds
-    // (only part 0 runs under the deterministic jobId), and the queue is
-    // concurrency 1, so at most one part is ever in flight. Filtering to the
-    // deterministic jobId would track only part 0 and then drop the card while
-    // parts 2..N keep downloading. Instead represent the whole download with the
-    // single in-flight job's aggregate progress (the progress emit already spans
-    // all parts), and always report the deterministic jobId so the cancel/remove
-    // button routes to _cancelDrugDownloadJob whichever part is active. The heavy
-    // ingest is EXCLUDED here — it stays on the IngestStatus surface.
-    const drugInFlight =
-      drugTagged.find(({ state }) => state === 'active') ??
-      drugTagged.find(({ state }) => state === 'waiting' || state === 'delayed') ??
-      drugTagged.find(({ state }) => state === 'failed')
-    const drugDownloads = drugInFlight
-      ? [drugInFlight].map(({ job, state }) => {
-          const parsed = this.parseProgress(job.progress)
-          return {
-            jobId: DownloadDrugDataJob.jobId,
-            url: 'https://api.fda.gov/download.json',
-            progress: parsed.percent,
-            filepath: job.data.currentPartName || 'FDA Drug Reference',
-            filetype: 'drug-data',
-            title: 'FDA Drug Reference',
-            downloadedBytes: parsed.downloadedBytes,
-            totalBytes: parsed.totalBytes,
-            lastProgressTime: parsed.lastProgressTime,
-            status: state,
-            failedReason: job.failedReason || undefined,
-          }
-        })
-      : []
-
-    const allDownloads = [...fileDownloads, ...extractDownloads, ...modelDownloads, ...drugDownloads]
+    const allDownloads = [...fileDownloads, ...modelDownloads]
     const filtered = allDownloads.filter((job) => !filetype || job.filetype === filetype)
 
     return filtered.sort((a, b) => {
@@ -151,12 +96,7 @@ export class DownloadService {
   }
 
   async removeFailedJob(jobId: string): Promise<void> {
-    for (const queueName of [
-      RunDownloadJob.queue,
-      RunExtractPmtilesJob.queue,
-      DownloadModelJob.queue,
-      DownloadDrugDataJob.queue,
-    ]) {
+    for (const queueName of [RunDownloadJob.queue, DownloadModelJob.queue]) {
       const queue = this.queueService.getQueue(queueName)
       const job = await queue.getJob(jobId)
       if (job) {
@@ -200,7 +140,7 @@ export class DownloadService {
           return { success: true, message: `Retrying download for model ${modelName}` }
         }
 
-        // For file downloads (zim, map, etc.), re-dispatch with original params
+        // For file downloads (zim, etc.), re-dispatch with original params
         const params = job.data as RunDownloadJobParams
         if (!params.url || !params.filepath) {
           return { success: false, message: 'Cannot retry: missing URL or filepath in job data' }
@@ -224,13 +164,6 @@ export class DownloadService {
       return await this._cancelFileDownloadJob(jobId, job, queue)
     }
 
-    const extractQueue = this.queueService.getQueue(RunExtractPmtilesJob.queue)
-    const extractJob = await extractQueue.getJob(jobId)
-
-    if (extractJob) {
-      return await this._cancelExtractJob(jobId, extractJob, extractQueue)
-    }
-
     const modelQueue = this.queueService.getQueue(DownloadModelJob.queue)
     const modelJob = await modelQueue.getJob(jobId)
 
@@ -238,72 +171,10 @@ export class DownloadService {
       return await this._cancelModelDownloadJob(jobId, modelJob, modelQueue)
     }
 
-    // FDA drug dataset: cancel is matched on the deterministic jobId only (the
-    // single card the aggregator shows). The continuation parts run under
-    // auto-generated ids, so cancelling must stop the whole CHAIN, not just the
-    // current part — otherwise the next continuation fires after we remove one.
-    if (jobId === DownloadDrugDataJob.jobId) {
-      return await this._cancelDrugDownloadJob()
-    }
-
     return { success: true, message: 'Job not found (may have already completed)' }
   }
 
-  /**
-   * Cancel the FDA drug-data download.
-   *
-   * The drug job has no Redis cancel-signal / AbortController (unlike
-   * RunDownloadJob), and it self-continues into the next part under a fresh jobId.
-   * So a v1 cancel that only removed the current job would leave the next
-   * continuation to fire. Instead we obliterate the single-purpose drug-download
-   * queue (force = removes the active/locked job too), which drops the current
-   * part AND every queued continuation in one shot. Scoped to the drug-download
-   * queue only — the ingest queue and everything else are untouched. The on-disk
-   * parts are intentionally LEFT in place: they're resumable, and a re-trigger
-   * picks up from the .tmp rather than re-downloading. (Tracked as the v1 choice
-   * for cancel depth — full cross-process signal cancel is a follow-up.)
-   */
-  private async _cancelDrugDownloadJob(): Promise<{ success: boolean; message: string }> {
-    const queue = this.queueService.getQueue(DownloadDrugDataJob.queue)
-    try {
-      await queue.obliterate({ force: true })
-      return { success: true, message: 'Drug data download cancelled' }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      return { success: false, message: `Could not cancel drug data download: ${msg}` }
-    }
-  }
-
-  private async _cancelExtractJob(
-    jobId: string,
-    job: Job<RunExtractPmtilesJobParams>,
-    queue: Queue<RunExtractPmtilesJobParams>
-  ): Promise<{ success: boolean; message: string }> {
-    const outputFilepath = job.data.outputFilepath
-
-    await RunExtractPmtilesJob.signalCancel(jobId)
-
-    // Same-process fallback when worker and API share a process
-    RunExtractPmtilesJob.childProcesses.get(jobId)?.kill('SIGTERM')
-    RunExtractPmtilesJob.childProcesses.delete(jobId)
-
-    await this._pollForTerminalState(job, jobId)
-    await this._removeJobWithLockFallback(job, queue, RunExtractPmtilesJob.queue, jobId)
-
-    // Extracts are staged to `<file>.tmp` (see RunExtractPmtilesJob); the final path may be an
-    // installed map with the same name, which a cancel must not delete
-    if (outputFilepath) {
-      try {
-        await deleteFileIfExists(outputFilepath + '.tmp')
-      } catch {
-        // File may not exist yet (subprocess may not have opened it)
-      }
-    }
-
-    return { success: true, message: 'Extract cancelled and partial file deleted' }
-  }
-
-  /** Cancel a content download (zim, map, pmtiles, etc.) */
+  /** Cancel a content download (zim, etc.) */
   private async _cancelFileDownloadJob(
     jobId: string,
     job: any,

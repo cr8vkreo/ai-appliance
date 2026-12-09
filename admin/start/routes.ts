@@ -8,13 +8,10 @@
 */
 import BenchmarkController from '#controllers/benchmark_controller'
 import ChatsController from '#controllers/chats_controller'
-import ConditionsController from '#controllers/conditions_controller'
 import DocsController from '#controllers/docs_controller'
-import DrugReferenceController from '#controllers/drug_reference_controller'
 import DownloadsController from '#controllers/downloads_controller'
 import EasySetupController from '#controllers/easy_setup_controller'
 import HomeController from '#controllers/home_controller'
-import MapsController from '#controllers/maps_controller'
 import NomadMdController from '#controllers/nomad_md_controller'
 import OllamaController from '#controllers/ollama_controller'
 import OpenApiController from '#controllers/openapi_controller'
@@ -29,17 +26,12 @@ import router from '@adonisjs/core/services/router'
 import transmit from '@adonisjs/transmit/services/main'
 import { documented } from '#start/openapi/documented'
 import {
-  remoteDownloadValidator,
   remoteDownloadWithMetadataValidator,
-  remoteDownloadValidatorOptional,
   filenameParamValidator,
-  downloadCollectionValidator,
   downloadCategoryTierValidator,
   selectWikipediaValidator,
   applyContentUpdateValidator,
   applyAllContentUpdatesValidator,
-  mapExtractPreflightValidator,
-  mapExtractValidator,
 } from '#validators/common'
 import {
   listRemoteZimValidator,
@@ -90,8 +82,6 @@ import {
   chatMessageResponse,
 } from '#validators/responses/chat'
 import { updateNomadMdSchema } from '#validators/nomad_md'
-import { searchDrugValidator, interactionsValidator } from '#validators/drug_reference'
-import { conditionDrugsValidator } from '#validators/conditions'
 
 transmit.registerRoutes()
 
@@ -99,7 +89,6 @@ router.get('/', [HomeController, 'index'])
 router.get('/home', [HomeController, 'home'])
 router.on('/about').renderInertia('about')
 router.get('/chat', [ChatsController, 'inertia'])
-router.get('/maps', [MapsController, 'index'])
 router.get('/supply-depot', [SupplyDepotController, 'index'])
 router.on('/knowledge-base').redirectToPath('/chat?knowledge_base=true') // redirect for legacy knowledge-base links
 router.on('/documents').renderInertia('documents')
@@ -143,7 +132,6 @@ router
     router.get('/system', [SettingsController, 'system'])
     router.on('/apps').redirectToPath('/supply-depot') // superseded by Supply Depot
     router.get('/legal', [SettingsController, 'legal'])
-    router.get('/maps', [SettingsController, 'maps'])
     router.get('/models', [SettingsController, 'models'])
     router.get('/update', [SettingsController, 'update'])
     router.get('/zim', [SettingsController, 'zim'])
@@ -164,98 +152,6 @@ router
     })
   })
   .prefix('/docs')
-
-router
-  .group(() => {
-    documented(router.get('/regions', [MapsController, 'listRegions']), {
-      summary: 'List available map regions',
-      tags: ['maps'],
-    })
-    documented(router.get('/styles', [MapsController, 'styles']), {
-      summary: 'List available map styles',
-      tags: ['maps'],
-    })
-    documented(router.get('/curated-collections', [MapsController, 'listCuratedCollections']), {
-      summary: 'List curated map collections',
-      tags: ['maps'],
-    })
-    documented(router.post('/fetch-latest-collections', [MapsController, 'fetchLatestCollections']), {
-      summary: 'Fetch the latest map collections',
-      tags: ['maps'],
-    })
-    documented(router.post('/download-base-assets', [MapsController, 'downloadBaseAssets']), {
-      summary: 'Download base map assets',
-      tags: ['maps'],
-      request: remoteDownloadValidatorOptional,
-    })
-    documented(router.post('/setup-world-basemap', [MapsController, 'setupWorldBasemap']), {
-      summary: 'Provision the world base map',
-      tags: ['maps'],
-    })
-    documented(router.post('/download-remote', [MapsController, 'downloadRemote']), {
-      summary: 'Queue a remote map download',
-      tags: ['maps'],
-      request: remoteDownloadValidator,
-    })
-    documented(router.post('/download-remote-preflight', [MapsController, 'downloadRemotePreflight']), {
-      summary: 'Preflight a remote map download',
-      tags: ['maps'],
-      request: remoteDownloadValidator,
-    })
-    documented(router.post('/download-collection', [MapsController, 'downloadCollection']), {
-      summary: 'Download a map collection',
-      tags: ['maps'],
-      request: downloadCollectionValidator,
-    })
-    documented(router.get('/global-map-info', [MapsController, 'globalMapInfo']), {
-      summary: 'Get global map information',
-      tags: ['maps'],
-    })
-    documented(router.post('/download-global-map', [MapsController, 'downloadGlobalMap']), {
-      summary: 'Download the global map',
-      tags: ['maps'],
-    })
-    documented(router.get('/countries', [MapsController, 'listCountries']), {
-      summary: 'List available countries',
-      tags: ['maps'],
-    })
-    documented(router.get('/country-groups', [MapsController, 'listCountryGroups']), {
-      summary: 'List country groups',
-      tags: ['maps'],
-    })
-    documented(router.post('/extract-preflight', [MapsController, 'extractPreflight']), {
-      summary: 'Preflight a map region extraction',
-      tags: ['maps'],
-      request: mapExtractPreflightValidator,
-    })
-    documented(router.post('/extract', [MapsController, 'extractRegion']), {
-      summary: 'Extract a map region',
-      tags: ['maps'],
-      request: mapExtractValidator,
-    })
-    documented(router.get('/markers', [MapsController, 'listMarkers']), {
-      summary: 'List map markers',
-      tags: ['maps'],
-    })
-    documented(router.post('/markers', [MapsController, 'createMarker']), {
-      summary: 'Create a map marker',
-      tags: ['maps'],
-    })
-    documented(router.patch('/markers/:id', [MapsController, 'updateMarker']), {
-      summary: 'Update a map marker',
-      tags: ['maps'],
-    })
-    documented(router.delete('/markers/:id', [MapsController, 'deleteMarker']), {
-      summary: 'Delete a map marker',
-      tags: ['maps'],
-    })
-    documented(router.delete('/:filename', [MapsController, 'delete']), {
-      summary: 'Delete a map file',
-      tags: ['maps'],
-      params: filenameParamValidator,
-    })
-  })
-  .prefix('/api/maps')
 
 router
   .group(() => {
@@ -845,69 +741,3 @@ router
     })
   })
   .prefix('/api/benchmark')
-
-// Drug Reference v1 — offline FDA drug-label search.
-// Page GETs ungated (read-only views). The /api/drug-reference group mirrors
-// the /api/maps posture — no localNetworkOnly gate because the only disk write
-// is the background ingest job (server-side, triggered but not executed inline).
-// /drug-reference/interactions must precede /drug-reference/:id so the literal
-// path wins over the param route.
-router.get('/drug-reference', [DrugReferenceController, 'index'])
-router.get('/drug-reference/interactions', [DrugReferenceController, 'interactions'])
-router.get('/drug-reference/:id', [DrugReferenceController, 'show'])
-router
-  .group(() => {
-    documented(router.get('/search', [DrugReferenceController, 'search']), {
-      summary: 'Search drug labels',
-      tags: ['drug-reference'],
-      query: searchDrugValidator,
-    })
-    documented(router.get('/status', [DrugReferenceController, 'status']), {
-      summary: 'Get drug reference ingest status',
-      tags: ['drug-reference'],
-    })
-    documented(router.get('/interactions', [DrugReferenceController, 'interactionsApi']), {
-      summary: 'Check drug interactions',
-      tags: ['drug-reference'],
-      query: interactionsValidator,
-    })
-    documented(router.post('/download', [DrugReferenceController, 'download']), {
-      summary: 'Download the drug label dataset',
-      tags: ['drug-reference'],
-    })
-    documented(router.post('/ingest', [DrugReferenceController, 'ingest']), {
-      summary: 'Ingest drug labels',
-      tags: ['drug-reference'],
-    })
-    documented(router.post('/reset-ingest', [DrugReferenceController, 'resetIngest']), {
-      summary: 'Reset the drug label ingest',
-      tags: ['drug-reference'],
-    })
-    documented(router.post('/uninstall', [DrugReferenceController, 'uninstall']), {
-      summary: 'Uninstall the drug reference dataset',
-      tags: ['drug-reference'],
-    })
-    documented(router.get('/ingest-log', [DrugReferenceController, 'ingestLog']), {
-      summary: 'Get the drug reference ingest log',
-      tags: ['drug-reference'],
-    })
-  })
-  .prefix('/api/drug-reference')
-
-// "When to use what" — condition-first medical reference (Phase 1).
-// Browse a curated grid of first-aid situations (or free-text search a
-// situation) and see the matching OTC drugs, each linking to its Drug Reference
-// detail. Read-only page GETs, ungated like the /drug-reference page GETs; the
-// /api/conditions group only reads drug_labels (no disk write), so it mirrors
-// the ungated /api/drug-reference posture.
-router.get('/conditions', [ConditionsController, 'index'])
-router.get('/conditions/:slug', [ConditionsController, 'show'])
-router
-  .group(() => {
-    documented(router.get('/drugs', [ConditionsController, 'drugsApi']), {
-      summary: 'List OTC drugs for a condition',
-      tags: ['conditions'],
-      query: conditionDrugsValidator,
-    })
-  })
-  .prefix('/api/conditions')

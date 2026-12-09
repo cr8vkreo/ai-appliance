@@ -8,7 +8,6 @@ import {
   IconFolder,
   IconGavel,
   IconHeart,
-  IconMapRoute,
   IconMovie,
   IconSettings,
   IconWand,
@@ -47,7 +46,6 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
         ...(creatorPacksConfigured
           ? [{ name: 'Creator Packs', href: '/settings/creator-packs', icon: IconMovie }]
           : []),
-        { name: 'Maps Manager', href: '/settings/maps', icon: IconMapRoute },
         { name: 'Benchmark', href: '/settings/benchmark', icon: IconChartBar },
       ],
     },

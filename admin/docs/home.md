@@ -6,7 +6,7 @@ Your personal offline knowledge server is ready to use.
 
 **NOMAD** is an offline-first knowledge and education server. It's your personal server for accessing knowledge, education, and AI assistance — even when you have no internet connection.
 
-Think of it as having Wikipedia, Khan Academy, an AI assistant, and offline maps all in one place, running on hardware you control.
+Think of it as having Wikipedia, Khan Academy, and an AI assistant all in one place, running on hardware you control.
 
 ![Command Center Dashboard](/docs/dashboard.webp)
 
@@ -31,11 +31,6 @@ Ask questions, get explanations, brainstorm ideas, or get help with writing. You
 Upload PDFs, text files, and other documents for the AI to reference. The Knowledge Base uses semantic search to find relevant information from your uploaded documents when you ask questions.
 
 **[Open Knowledge Base →](/knowledge-base)**
-
-### View Offline Maps
-Navigate and explore maps without an internet connection. Download regions you need before going offline.
-
-**[Open Maps →](/maps)**
 
 ### Benchmark Your Hardware
 Run a System Benchmark to see how your hardware performs and compare your NOMAD Score with the community leaderboard.
@@ -63,7 +58,6 @@ Or explore the **[Getting Started Guide](/docs/getting-started)** for a walkthro
 | Install more apps | [Supply Depot →](/supply-depot) |
 | Add Wikipedia/reference content | [Content Explorer →](/settings/zim/remote-explorer) |
 | Manage installed content | [Content Manager →](/settings/zim) |
-| Download map regions | [Maps Manager →](/settings/maps) |
 | Run a benchmark | [System Benchmark →](/settings/benchmark) |
 | Check for updates | [System Update →](/settings/update) |
 | View system status | [System Info →](/settings/system) |

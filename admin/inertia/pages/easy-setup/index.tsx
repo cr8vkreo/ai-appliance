@@ -5,7 +5,6 @@ import AppLayout from '~/layouts/AppLayout'
 import StyledButton from '~/components/StyledButton'
 import api from '~/lib/api'
 import { ServiceSlim } from '../../../types/services'
-import CuratedCollectionCard from '~/components/CuratedCollectionCard'
 import CategoryCard from '~/components/CategoryCard'
 import CreatorPackCard from '~/components/CreatorPackCard'
 import TierSelectionModal from '~/components/TierSelectionModal'
@@ -91,18 +90,17 @@ function buildCoreCapabilities(aiAssistantName: string): Capability[] {
 // Stable step IDs. Creator Packs (4) and AI (5) are BOTH optional, so the set of
 // active steps is computed at runtime (see `activeSteps`) and navigation walks
 // that ordered list rather than doing hardcoded skip math.
-type WizardStep = 1 | 2 | 3 | 4 | 5 | 6
+// Step 2 (Maps) was removed with the maps feature; the remaining ids are unchanged.
+type WizardStep = 1 | 3 | 4 | 5 | 6
 
 const STEP_LABELS: Record<WizardStep, string> = {
   1: 'Apps',
-  2: 'Maps',
   3: 'Content',
   4: 'Creator Packs',
   5: 'AI',
   6: 'Review',
 }
 
-const CURATED_MAP_COLLECTIONS_KEY = 'curated-map-collections'
 const CURATED_CATEGORIES_KEY = 'curated-categories'
 const WIKIPEDIA_STATE_KEY = 'wikipedia-state'
 
@@ -114,7 +112,6 @@ export default function EasySetupWizard(props: {
 
   const [currentStep, setCurrentStep] = useState<WizardStep>(1)
   const [selectedServices, setSelectedServices] = useState<string[]>([])
-  const [selectedMapCollections, setSelectedMapCollections] = useState<string[]>([])
   const [selectedCreatorPacks, setSelectedCreatorPacks] = useState<string[]>([])
   const [selectedAiModels, setSelectedAiModels] = useState<string[]>([])
   // Auto-index policy for the AI Assistant Knowledge Base. Defaults to
@@ -149,17 +146,10 @@ export default function EasySetupWizard(props: {
 
   const anySelectionMade =
     selectedServices.length > 0 ||
-    selectedMapCollections.length > 0 ||
     selectedCreatorPacks.length > 0 ||
     selectedTiers.size > 0 ||
     selectedAiModels.length > 0 ||
     (selectedWikipedia !== null && selectedWikipedia !== 'none')
-
-  const { data: mapCollections, isLoading: isLoadingMaps } = useQuery({
-    queryKey: [CURATED_MAP_COLLECTIONS_KEY],
-    queryFn: () => api.listCuratedMapCollections(),
-    refetchOnWindowFocus: false,
-  })
 
   // Fetch curated categories with tiers
   const { data: categories, isLoading: isLoadingCategories } = useQuery({
@@ -214,18 +204,12 @@ export default function EasySetupWizard(props: {
   // AI (5) are both optional; everything else is fixed. Navigation walks this
   // list (see handleNext/handleBack), so a step's absence needs no skip math.
   const activeSteps = useMemo<WizardStep[]>(() => {
-    const steps: WizardStep[] = [1, 2, 3]
+    const steps: WizardStep[] = [1, 3]
     if (creatorPacksConfigured) steps.push(4)
     if (isAiInSetup) steps.push(5)
     steps.push(6)
     return steps
   }, [creatorPacksConfigured, isAiInSetup])
-
-  const toggleMapCollection = (slug: string) => {
-    setSelectedMapCollections((prev) =>
-      prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug]
-    )
-  }
 
   const toggleCreatorPack = (id: string) => {
     setSelectedCreatorPacks((prev) =>
@@ -285,16 +269,6 @@ export default function EasySetupWizard(props: {
     const tierResources = getSelectedTierResources()
     totalBytes += tierResources.reduce((sum, r) => sum + (r.size_mb ?? 0) * 1024 * 1024, 0)
 
-    // Add map collections
-    if (mapCollections) {
-      selectedMapCollections.forEach((slug) => {
-        const collection = mapCollections.find((c) => c.slug === slug)
-        if (collection) {
-          totalBytes += collection.resources.reduce((sum, r) => sum + r.size_mb * 1024 * 1024, 0)
-        }
-      })
-    }
-
     // Add creator packs
     selectedCreatorPacks.forEach((id) => {
       const pack = creatorPacks.find((p) => p.id === id)
@@ -337,12 +311,10 @@ export default function EasySetupWizard(props: {
     return totalBytes
   }, [
     selectedTiers,
-    selectedMapCollections,
     selectedCreatorPacks,
     selectedAiModels,
     selectedWikipedia,
     categories,
-    mapCollections,
     creatorPacks,
     recommendedModels,
     wikipediaState,
@@ -430,7 +402,6 @@ export default function EasySetupWizard(props: {
       })
 
       const downloadPromises = [
-        ...selectedMapCollections.map((slug) => api.downloadMapCollection(slug)),
         ...categoryTierPromises,
         ...selectedCreatorPacks.map((id) => api.installCreatorPack(id)),
         ...selectedAiModels.map((modelName) => api.downloadModel(modelName)),
@@ -463,7 +434,6 @@ export default function EasySetupWizard(props: {
   const refreshManifests = useMutation({
     mutationFn: () => api.refreshManifests(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [CURATED_MAP_COLLECTIONS_KEY] })
       queryClient.invalidateQueries({ queryKey: [CURATED_CATEGORIES_KEY] })
     },
   })
@@ -495,7 +465,7 @@ export default function EasySetupWizard(props: {
   }, [])
 
   const renderStepIndicator = () => {
-    // `step` is the stable WizardStep value (1=Apps, 2=Maps, 3=Content,
+    // `step` is the stable WizardStep value (1=Apps, 3=Content,
     // 4=Creator Packs, 5=AI, 6=Review). Only the ACTIVE steps are shown, and
     // `displayNumber` is the sequential position in the dot (always 1..N) so
     // there's no gap when Creator Packs and/or AI are absent.
@@ -853,66 +823,6 @@ export default function EasySetupWizard(props: {
     )
   }
 
-  const renderStep2 = () => (
-    <div className="space-y-6">
-      <div className="text-center mb-6">
-        <h2 className="text-3xl font-bold text-text-primary mb-2">Choose Map Regions</h2>
-        <p className="text-text-secondary">
-          Select map region collections to download for offline use. You can always download more
-          regions later.
-        </p>
-      </div>
-      <div className="mx-auto max-w-2xl rounded-lg border border-border-subtle bg-surface-secondary p-3 text-center">
-        <p className="text-sm text-text-secondary">
-          Only need a specific country, or want the whole world? Individual countries and a full
-          global map can be installed any time from the{' '}
-          <button
-            type="button"
-            onClick={() => router.visit('/settings/maps')}
-            className="font-medium text-desert-green underline"
-          >
-            Maps Manager
-          </button>
-          .
-        </p>
-      </div>
-      {isLoadingMaps ? (
-        <div className="flex justify-center py-12">
-          <LoadingSpinner />
-        </div>
-      ) : mapCollections && mapCollections.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {mapCollections.map((collection) => (
-            <div
-              key={collection.slug}
-              onClick={() =>
-                isOnline && !collection.all_installed && toggleMapCollection(collection.slug)
-              }
-              className={classNames(
-                'relative',
-                selectedMapCollections.includes(collection.slug) &&
-                'ring-4 ring-desert-green rounded-lg',
-                collection.all_installed && 'opacity-75',
-                !isOnline && 'opacity-50 cursor-not-allowed'
-              )}
-            >
-              <CuratedCollectionCard collection={collection} />
-              {selectedMapCollections.includes(collection.slug) && (
-                <div className="absolute top-2 right-2 bg-desert-green rounded-full p-1">
-                  <IconCheck size={32} className="text-white" />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="text-center py-12">
-          <p className="text-text-secondary text-lg">No map collections available at this time.</p>
-        </div>
-      )}
-    </div>
-  )
-
   const renderStep3 = () => {
     // Issue #905: AI moved to its own conditional Step 4. Step 3 is now
     // content-only (Wikipedia + curated tiers), gated on the Information
@@ -1210,8 +1120,7 @@ export default function EasySetupWizard(props: {
   const renderStep5 = () => {
     const hasSelections =
       selectedServices.length > 0 ||
-      selectedMapCollections.length > 0 ||
-      selectedCreatorPacks.length > 0 ||
+        selectedCreatorPacks.length > 0 ||
       selectedTiers.size > 0 ||
       selectedAiModels.length > 0 ||
       (selectedWikipedia !== null && selectedWikipedia !== 'none')
@@ -1251,25 +1160,6 @@ export default function EasySetupWizard(props: {
                         </span>
                       </li>
                     ))}
-                </ul>
-              </div>
-            )}
-
-            {selectedMapCollections.length > 0 && (
-              <div className="bg-surface-primary rounded-lg border-2 border-desert-stone-light p-6">
-                <h3 className="text-xl font-semibold text-text-primary mb-4">
-                  Map Collections to Download ({selectedMapCollections.length})
-                </h3>
-                <ul className="space-y-2">
-                  {selectedMapCollections.map((slug) => {
-                    const collection = mapCollections?.find((c) => c.slug === slug)
-                    return (
-                      <li key={slug} className="flex items-center">
-                        <IconCheck size={20} className="text-desert-green mr-2" />
-                        <span className="text-text-primary">{collection?.name || slug}</span>
-                      </li>
-                    )
-                  })}
                 </ul>
               </div>
             )}
@@ -1429,7 +1319,6 @@ export default function EasySetupWizard(props: {
           )}
           <div className="p-6 min-h-fit">
             {currentStep === 1 && renderStep1()}
-            {currentStep === 2 && renderStep2()}
             {currentStep === 3 && renderStep3()}
             {currentStep === 4 && creatorPacksConfigured && renderCreatorPacks()}
             {currentStep === 5 && isAiInSetup && renderStep4()}
@@ -1455,8 +1344,7 @@ export default function EasySetupWizard(props: {
                     ).length
                     return `${count} ${count === 1 ? 'capability' : 'capabilities'}`
                   })()}
-                  , {selectedMapCollections.length} map region
-                  {selectedMapCollections.length !== 1 && 's'}, {selectedTiers.size}{' '}
+                  , {selectedTiers.size}{' '}
                   content categor{selectedTiers.size !== 1 ? 'ies' : 'y'},{' '}
                   {creatorPacksConfigured && (
                     <>

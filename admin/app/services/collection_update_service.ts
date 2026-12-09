@@ -12,23 +12,20 @@ import type {
 import { KiwixCatalogService, reconcileResourceUpdateState } from './kiwix_catalog_service.js'
 import { CollectionManifestService } from './collection_manifest_service.js'
 
-const MAP_STORAGE_PATH = '/storage/maps'
 
 const ZIM_MIME_TYPES = ['application/x-zim', 'application/x-openzim', 'application/octet-stream']
-const PMTILES_MIME_TYPES = ['application/vnd.pmtiles', 'application/octet-stream']
 
 export class CollectionUpdateService {
   /**
    * Check every installed resource against the upstream catalogs locally (Kiwix
-   * OPDS for ZIMs, GitHub for maps) — no longer routed through the external
+   * OPDS for ZIMs) — no longer routed through the external
    * project-nomad-api. Side-effect: persists each resource's available-update
    * state (version + cool-off anchor) so the auto-updater can act on it later.
    */
   async checkForUpdates(): Promise<ContentUpdateCheckResult> {
-    // ZIM/map catalog update path only — exclude `dataset` resources (e.g. the
-    // FDA drug labels), which are not filename-versioned and get their own
-    // freshness path. No-op today (no dataset rows are written in this slice).
-    const allInstalled = await InstalledResource.query().whereNot('resource_type', 'dataset')
+    // ZIM content only. Legacy 'map' and 'dataset' rows (removed features) are
+    // left in place but never checked or updated.
+    const allInstalled = await InstalledResource.query().where('resource_type', 'zim')
 
     // Content we host ourselves is versioned by the manifest, not by the Kiwix
     // catalog, so it has no business in this check. Excluding it also means a
@@ -99,6 +96,9 @@ export class CollectionUpdateService {
     update: ResourceUpdateInfo,
     options?: { auto?: boolean }
   ): Promise<{ success: boolean; jobId?: string; error?: string }> {
+    if (update.resource_type !== 'zim') {
+      return { success: false, error: 'Only library (ZIM) content can be updated.' }
+    }
     // Only block when a download is genuinely in progress. getActiveByUrl
     // removes any terminal (failed/completed) job for this URL first, so a
     // previous failed attempt doesn't leave a stale job that blocks the
@@ -123,7 +123,7 @@ export class CollectionUpdateService {
       filepath,
       timeout: 30000,
       allowedMimeTypes:
-        update.resource_type === 'zim' ? ZIM_MIME_TYPES : PMTILES_MIME_TYPES,
+        ZIM_MIME_TYPES,
       filetype: update.resource_type,
       title: update.resource_id,
       totalBytes: update.size_bytes,
@@ -186,16 +186,10 @@ export class CollectionUpdateService {
   }
 
   private buildFilename(update: ResourceUpdateInfo): string {
-    if (update.resource_type === 'zim') {
-      return `${update.resource_id}_${update.latest_version}.zim`
-    }
-    return `${update.resource_id}_${update.latest_version}.pmtiles`
+    return `${update.resource_id}_${update.latest_version}.zim`
   }
 
-  private buildFilepath(update: ResourceUpdateInfo, filename: string): string {
-    if (update.resource_type === 'zim') {
-      return join(process.cwd(), ZIM_STORAGE_PATH, filename)
-    }
-    return join(process.cwd(), MAP_STORAGE_PATH, 'pmtiles', filename)
+  private buildFilepath(_update: ResourceUpdateInfo, filename: string): string {
+    return join(process.cwd(), ZIM_STORAGE_PATH, filename)
   }
 }

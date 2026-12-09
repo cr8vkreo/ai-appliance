@@ -5,17 +5,14 @@ import {
   ListZimFilesResponse,
 } from '../../types/zim'
 import { ServiceSlim } from '../../types/services'
-import { FileEntry } from '../../types/files'
 import { AppAutoUpdateStatus, AutoUpdateStatus, CheckLatestVersionResult, ContentAutoUpdateStatus, SystemInformationResponse, SystemUpdateStatus } from '../../types/system'
 import { DownloadJobWithProgress, WikipediaState } from '../../types/downloads'
-import type { Country, CountryCode, CountryGroup, MapExtractPreflight } from '../../types/maps'
 import { EmbedJobWithProgress, FileWarningsResult, StoredFileInfo } from '../../types/rag'
-import type { CategoryWithStatus, CollectionWithStatus, ContentUpdateCheckResult, CreatorPackWithStatus, ResourceUpdateInfo } from '../../types/collections'
+import type { CategoryWithStatus, ContentUpdateCheckResult, CreatorPackWithStatus, ResourceUpdateInfo } from '../../types/collections'
 import { catchInternal } from './util'
 import { NomadChatResponse, NomadInstalledModel, NomadOllamaModel, OllamaChatRequest } from '../../types/ollama'
 import BenchmarkResult from '#models/benchmark_result'
 import { BenchmarkType, RunBenchmarkResponse, SubmitBenchmarkResponse, UpdateBuilderTagResponse } from '../../types/benchmark'
-import type { CreateMapMarkerPayload, MapMarkerResponse, UpdateMapMarkerPayload } from '../../types/maps'
 import type { ChatSource } from '../../types/chat'
 import { chatStreamErrorMessage } from './chat_stream.js'
 
@@ -102,31 +99,6 @@ class API {
     })()
   }
 
-  async downloadBaseMapAssets() {
-    return catchInternal(async () => {
-      const response = await this.client.post<{ success: boolean }>('/maps/download-base-assets')
-      return response.data
-    })()
-  }
-
-  async setupWorldBasemap() {
-    return catchInternal(async () => {
-      const response = await this.client.post<{ success: boolean }>('/maps/setup-world-basemap')
-      return response.data
-    })()
-  }
-
-  async downloadMapCollection(slug: string): Promise<{
-    message: string
-    slug: string
-    resources: string[] | null
-  }> {
-    return catchInternal(async () => {
-      const response = await this.client.post('/maps/download-collection', { slug })
-      return response.data
-    })()
-  }
-
   async downloadModel(model: string): Promise<{ success: boolean; message: string }> {
     return catchInternal(async () => {
       const response = await this.client.post('/ollama/models', { model })
@@ -146,35 +118,6 @@ class API {
     })()
   }
 
-  async downloadRemoteMapRegion(url: string) {
-    return catchInternal(async () => {
-      const response = await this.client.post<{ message: string; filename: string; url: string }>(
-        '/maps/download-remote',
-        { url }
-      )
-      return response.data
-    })()
-  }
-
-  async downloadRemoteMapRegionPreflight(url: string) {
-    return catchInternal(async () => {
-      const response = await this.client.post<{ filename: string; size: number } | { message: string }>(
-        '/maps/download-remote-preflight',
-        { url }
-      )
-      return response.data
-    })()
-  }
-
-  async deleteMapRegionFile(filename: string): Promise<{ message: string }> {
-    return catchInternal(async () => {
-      const response = await this.client.delete<{ message: string }>(
-        `/maps/${encodeURIComponent(filename)}`
-      )
-      return response.data
-    })()
-  }
-
   async downloadRemoteZimFile(
     url: string,
     metadata?: { title: string; summary?: string; author?: string; size_bytes?: number }
@@ -183,15 +126,6 @@ class API {
       const response = await this.client.post<{ message: string; filename: string; url: string }>(
         '/zim/download-remote',
         { url, metadata }
-      )
-      return response.data
-    })()
-  }
-
-  async fetchLatestMapCollections(): Promise<{ success: boolean } | undefined> {
-    return catchInternal(async () => {
-      const response = await this.client.post<{ success: boolean }>(
-        '/maps/fetch-latest-collections'
       )
       return response.data
     })()
@@ -690,90 +624,6 @@ class API {
     }
   }
 
-  async getGlobalMapInfo() {
-    return catchInternal(async () => {
-      const response = await this.client.get<{
-        url: string
-        date: string
-        size: number
-        key: string
-      }>('/maps/global-map-info')
-      return response.data
-    })()
-  }
-
-  async downloadGlobalMap() {
-    return catchInternal(async () => {
-      const response = await this.client.post<{
-        message: string
-        filename: string
-        jobId?: string
-      }>('/maps/download-global-map')
-      return response.data
-    })()
-  }
-
-  async listCountries() {
-    return catchInternal(async () => {
-      const response = await this.client.get<{ countries: Country[] }>('/maps/countries')
-      return response.data.countries
-    })()
-  }
-
-  async listCountryGroups() {
-    return catchInternal(async () => {
-      const response = await this.client.get<{ groups: CountryGroup[] }>('/maps/country-groups')
-      return response.data.groups
-    })()
-  }
-
-  async extractMapPreflight(
-    params: { countries: CountryCode[]; maxzoom?: number },
-    signal?: AbortSignal
-  ) {
-    // Not wrapped in catchInternal: the country picker shows the error inline, and the
-    // server's message (e.g. a timeout on a very large selection, #1258) is the useful part.
-    // Aborting `signal` drops the connection, which kills the server's pmtiles child.
-    try {
-      const response = await this.client.post<MapExtractPreflight>(
-        '/maps/extract-preflight',
-        params,
-        { signal }
-      )
-      return response.data
-    } catch (error) {
-      if (error instanceof AxiosError && error.response?.data?.message) {
-        throw new Error(error.response.data.message)
-      }
-      throw error
-    }
-  }
-
-  async extractMapRegion(params: {
-    countries: CountryCode[]
-    maxzoom?: number
-    label?: string
-    estimatedBytes?: number
-  }) {
-    return catchInternal(async () => {
-      const response = await this.client.post<{
-        message: string
-        filename: string
-        jobId?: string
-      }>('/maps/extract', params)
-      return response.data
-    })()
-  }
-
-  async listCuratedMapCollections() {
-    return catchInternal(async () => {
-      const response = await this.client.get<CollectionWithStatus[]>(
-        '/maps/curated-collections'
-      )
-      return response.data
-    })()
-  }
-
   async listCuratedCategories() {
     return catchInternal(async () => {
       const response = await this.client.get<CategoryWithStatus[]>('/easy-setup/curated-categories')
@@ -814,40 +664,6 @@ class API {
     return catchInternal(async () => {
       const response = await this.client.get<Array<{ title: string; slug: string }>>('/docs/list')
       return response.data
-    })()
-  }
-
-  async listMapRegionFiles() {
-    return catchInternal(async () => {
-      const response = await this.client.get<{ files: FileEntry[] }>('/maps/regions')
-      return response.data.files
-    })()
-  }
-
-  async listMapMarkers() {
-    return catchInternal(async () => {
-      const response = await this.client.get<MapMarkerResponse[]>('/maps/markers')
-      return response.data
-    })()
-  }
-
-  async createMapMarker(data: CreateMapMarkerPayload) {
-    return catchInternal(async () => {
-      const response = await this.client.post<MapMarkerResponse>('/maps/markers', data)
-      return response.data
-    })()
-  }
-
-  async updateMapMarker(id: number, data: UpdateMapMarkerPayload) {
-    return catchInternal(async () => {
-      const response = await this.client.patch<MapMarkerResponse>(`/maps/markers/${id}`, data)
-      return response.data
-    })()
-  }
-
-  async deleteMapMarker(id: number) {
-    return catchInternal(async () => {
-      await this.client.delete(`/maps/markers/${id}`)
     })()
   }
 

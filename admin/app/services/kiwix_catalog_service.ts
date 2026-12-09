@@ -7,8 +7,7 @@ import { isRawListRemoteZimFilesResponse } from '../../util/zim.js'
 import { KIWIX_CATALOG_BASE_URL } from '../../constants/kiwix.js'
 
 /**
- * Local, in-process freshness check for installed content (Kiwix ZIM files +
- * PMTiles maps). This replaces the former dependency on the external
+ * Local, in-process freshness check for installed content (Kiwix ZIM files). This replaces the former dependency on the external
  * project-nomad-api `/api/v1/resources/check-updates` endpoint — every NOMAD
  * instance now queries the upstream catalogs directly.
  *
@@ -24,9 +23,6 @@ import { KIWIX_CATALOG_BASE_URL } from '../../constants/kiwix.js'
  * match in the catalog can never resolve to the wrong book. Parsing is fully
  * defensive — a malformed entry is skipped, never thrown.
  */
-
-const GITHUB_PMTILES_URL =
-  'https://api.github.com/repos/Crosstalk-Solutions/project-nomad-maps/contents/pmtiles'
 
 const CATALOG_TIMEOUT_MS = 15000
 /** Concurrent ZIM catalog lookups — keep small to avoid hammering the mirror. */
@@ -46,12 +42,6 @@ interface CatalogZimEntry {
   size_bytes: number
 }
 
-interface GithubContentEntry {
-  name: string
-  download_url: string | null
-  size: number
-}
-
 function escapeRegex(input: string): string {
   return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -68,15 +58,14 @@ export class KiwixCatalogService {
    * Returns a map keyed by `"<resource_type>:<resource_id>"`; resources with no
    * available newer version (or a failed lookup) are simply absent.
    *
-   * ZIMs are checked one OPDS request each (bounded concurrency). All maps are
-   * resolved from a single GitHub directory listing.
+   * ZIMs are checked one OPDS request each (bounded concurrency). Legacy 'map'
+   * resources (maps feature removed) are ignored.
    */
   async getLatestForResources(
     resources: Array<{ resource_id: string; resource_type: 'zim' | 'map' }>
   ): Promise<Map<string, CatalogResult>> {
     const result = new Map<string, CatalogResult>()
     const zims = resources.filter((r) => r.resource_type === 'zim')
-    const maps = resources.filter((r) => r.resource_type === 'map')
 
     await this.forEachWithConcurrency(zims, ZIM_CHECK_CONCURRENCY, async (r) => {
       try {
@@ -88,20 +77,6 @@ export class KiwixCatalogService {
         )
       }
     })
-
-    if (maps.length > 0) {
-      try {
-        const listing = await this.fetchMapListing()
-        for (const r of maps) {
-          const latest = this.pickNewestMap(listing, r.resource_id)
-          if (latest) result.set(`map:${r.resource_id}`, latest)
-        }
-      } catch (error) {
-        logger.warn(
-          `[KiwixCatalogService] Map listing fetch failed: ${error instanceof Error ? error.message : error}`
-        )
-      }
-    }
 
     return result
   }
@@ -150,12 +125,6 @@ export class KiwixCatalogService {
     const cut = resourceId.lastIndexOf('_')
     if (cut <= 0) return null
     return resourceId.slice(0, cut)
-  }
-
-  /** Newest catalog version of a single PMTiles map, or null if none/older. */
-  async getLatestMap(resourceId: string): Promise<CatalogResult | null> {
-    const listing = await this.fetchMapListing()
-    return this.pickNewestMap(listing, resourceId)
   }
 
   // ── ZIM internals ───────────────────────────────────────────────────────────
@@ -251,35 +220,6 @@ export class KiwixCatalogService {
     }
 
     return { entries, totalResults: Number.isFinite(totalResults) ? totalResults : 0 }
-  }
-
-  // ── Map internals ────────────────────────────────────────────────────────────
-
-  private async fetchMapListing(): Promise<GithubContentEntry[]> {
-    const res = await axios.get(GITHUB_PMTILES_URL, {
-      headers: { Accept: 'application/vnd.github+json' },
-      timeout: CATALOG_TIMEOUT_MS,
-    })
-    return Array.isArray(res.data) ? res.data : []
-  }
-
-  private pickNewestMap(listing: GithubContentEntry[], resourceId: string): CatalogResult | null {
-    const pattern = new RegExp(`^${escapeRegex(resourceId)}_(\\d{4}-\\d{2})\\.pmtiles$`)
-    let latest: CatalogResult | null = null
-    for (const file of listing) {
-      if (!file || typeof file.name !== 'string' || !file.download_url) continue
-      const match = file.name.match(pattern)
-      if (!match) continue
-      const version = match[1]
-      if (!latest || version > latest.version) {
-        latest = {
-          version,
-          download_url: file.download_url,
-          size_bytes: typeof file.size === 'number' ? file.size : 0,
-        }
-      }
-    }
-    return latest
   }
 
   // ── Shared ───────────────────────────────────────────────────────────────────

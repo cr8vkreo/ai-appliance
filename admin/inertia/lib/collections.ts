@@ -26,6 +26,7 @@ function resolveTierResourcesInner(
     }
   }
 
-  resources.push(...tier.resources)
+  // 'dataset' resources (the removed FDA drug reference) are skipped; see the server resolver.
+  resources.push(...tier.resources.filter((r) => r.type !== 'dataset'))
   return resources
 }

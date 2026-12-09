@@ -137,14 +137,6 @@ The Early Access Channel lets you opt in to receive release candidate builds wit
 4. Check Settings → System to see if the service is running
 5. Try restarting the service (Stop, then Start in the Supply Depot)
 
-### Maps show a gray/blank area
-
-The Maps feature requires downloaded map data. If you see a blank area:
-1. Go to **Settings → Maps Manager**
-2. Download map regions for your area
-3. Wait for downloads to complete
-4. Return to Maps and refresh
-
 ### ERROR: Failed to load the XML library file '/data/kiwix-library.xml'
 
 This usually means the Information Library service started before its Kiwix library index was fully initialized.

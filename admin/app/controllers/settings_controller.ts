@@ -1,7 +1,6 @@
 import KVStore from '#models/kv_store'
 import { BenchmarkService } from '#services/benchmark_service'
 import { ContextWindowService } from '#services/context_window_service'
-import { MapService } from '#services/map_service'
 import { OllamaService } from '#services/ollama_service'
 import { SystemService } from '#services/system_service'
 import { getSettingSchema, updateSettingSchema, validateSettingValue } from '#validators/settings'
@@ -17,7 +16,6 @@ import { RAG_MIN_FINAL_SCORE } from '../../constants/ollama.js'
 export default class SettingsController {
   constructor(
     private systemService: SystemService,
-    private mapService: MapService,
     private benchmarkService: BenchmarkService,
     private ollamaService: OllamaService,
     private contextWindowService: ContextWindowService
@@ -47,21 +45,6 @@ export default class SettingsController {
 
   async support({ inertia }: HttpContext) {
     return inertia.render('settings/support')
-  }
-
-  async maps({ inertia }: HttpContext) {
-    const baseAssetsCheck = await this.mapService.ensureBaseAssets()
-    const [regionFiles, worldBasemapExists] = await Promise.all([
-      this.mapService.listRegions(),
-      this.mapService.checkWorldBasemapExists(),
-    ])
-    return inertia.render('settings/maps', {
-      maps: {
-        baseAssetsExist: baseAssetsCheck,
-        worldBasemapExists,
-        regionFiles: regionFiles.files,
-      },
-    })
   }
 
   async models({ inertia }: HttpContext) {

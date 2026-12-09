@@ -36,18 +36,9 @@ export interface StallQueueNames {
   embedFile: string
   /** Content downloads — resumable. */
   download: string
-  drugDownload: string
-  drugIngest: string
 }
 
 export function stallOptionsForQueue(queueName: string, queues: StallQueueNames): StallOptions {
-  // Long single streams (a ~150 MB resumable HTTP pull, then an unzip +
-  // JSON-stream ingest at concurrency 1). Re-running a part is safe: the
-  // download resumes and the ingest upserts by key.
-  if (queueName === queues.drugDownload || queueName === queues.drugIngest) {
-    return { lockDuration: LONG_LOCK_DURATION, maxStalledCount: 3 }
-  }
-
   // NEVER auto-recover a stalled job on this queue (#1269). Embedding is a
   // self-continuing chain, so re-queueing while the original is alive produces
   // two chains walking the same file, both writing to Qdrant with freshly

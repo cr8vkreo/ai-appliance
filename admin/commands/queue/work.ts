@@ -3,7 +3,6 @@ import type { CommandOptions } from '@adonisjs/core/types/ace'
 import { Worker } from 'bullmq'
 import queueConfig from '#config/queue'
 import { RunDownloadJob } from '#jobs/run_download_job'
-import { RunExtractPmtilesJob } from '#jobs/run_extract_pmtiles_job'
 import { DownloadModelJob } from '#jobs/download_model_job'
 import { RunBenchmarkJob } from '#jobs/run_benchmark_job'
 import { EmbedFileJob } from '#jobs/embed_file_job'
@@ -12,8 +11,6 @@ import { CheckServiceUpdatesJob } from '#jobs/check_service_updates_job'
 import { AutoUpdateJob } from '#jobs/auto_update_job'
 import { AppAutoUpdateJob } from '#jobs/app_auto_update_job'
 import { ContentAutoUpdateJob } from '#jobs/content_auto_update_job'
-import { DownloadDrugDataJob } from '#jobs/download_drug_data_job'
-import { IngestDrugDataJob } from '#jobs/ingest_drug_data_job'
 import { stallOptionsForQueue, type StallOptions } from '../../app/utils/queue_stall_options.js'
 
 export default class QueueWork extends BaseCommand {
@@ -190,7 +187,6 @@ export default class QueueWork extends BaseCommand {
     const queues = new Map<string, string>()
 
     handlers.set(RunDownloadJob.key, new RunDownloadJob())
-    handlers.set(RunExtractPmtilesJob.key, new RunExtractPmtilesJob())
     handlers.set(DownloadModelJob.key, new DownloadModelJob())
     handlers.set(RunBenchmarkJob.key, new RunBenchmarkJob())
     handlers.set(EmbedFileJob.key, new EmbedFileJob())
@@ -199,11 +195,8 @@ export default class QueueWork extends BaseCommand {
     handlers.set(AutoUpdateJob.key, new AutoUpdateJob())
     handlers.set(AppAutoUpdateJob.key, new AppAutoUpdateJob())
     handlers.set(ContentAutoUpdateJob.key, new ContentAutoUpdateJob())
-    handlers.set(DownloadDrugDataJob.key, new DownloadDrugDataJob())
-    handlers.set(IngestDrugDataJob.key, new IngestDrugDataJob())
 
     queues.set(RunDownloadJob.key, RunDownloadJob.queue)
-    queues.set(RunExtractPmtilesJob.key, RunExtractPmtilesJob.queue)
     queues.set(DownloadModelJob.key, DownloadModelJob.queue)
     queues.set(RunBenchmarkJob.key, RunBenchmarkJob.queue)
     queues.set(EmbedFileJob.key, EmbedFileJob.queue)
@@ -212,8 +205,6 @@ export default class QueueWork extends BaseCommand {
     queues.set(AutoUpdateJob.key, AutoUpdateJob.queue)
     queues.set(AppAutoUpdateJob.key, AppAutoUpdateJob.queue)
     queues.set(ContentAutoUpdateJob.key, ContentAutoUpdateJob.queue)
-    queues.set(DownloadDrugDataJob.key, DownloadDrugDataJob.queue)
-    queues.set(IngestDrugDataJob.key, IngestDrugDataJob.queue)
 
     return [handlers, queues]
   }
@@ -227,8 +218,6 @@ export default class QueueWork extends BaseCommand {
     return stallOptionsForQueue(queueName, {
       embedFile: EmbedFileJob.queue,
       download: RunDownloadJob.queue,
-      drugDownload: DownloadDrugDataJob.queue,
-      drugIngest: IngestDrugDataJob.queue,
     })
   }
 
@@ -239,19 +228,10 @@ export default class QueueWork extends BaseCommand {
   private getConcurrencyForQueue(queueName: string): number {
     const concurrencyMap: Record<string, number> = {
       [RunDownloadJob.queue]: 3,
-      // pmtiles extract hits the Protomaps CDN with many parallel range reads per job;
-      // cap concurrency at 2 so a second extract doesn't starve the first.
-      [RunExtractPmtilesJob.queue]: 2,
       [DownloadModelJob.queue]: 2, // Lower concurrency for resource-intensive model downloads
       [RunBenchmarkJob.queue]: 1, // Run benchmarks one at a time for accurate results
       [EmbedFileJob.queue]: 2, // Lower concurrency for embedding jobs, can be resource intensive
       [CheckUpdateJob.queue]: 1, // No need to run more than one update check at a time
-      // Drug download: one part at a time — a ~150 MB resumable HTTP pull per
-      // part, no benefit to parallelism and easier on the storage volume.
-      [DownloadDrugDataJob.queue]: 1,
-      // Drug ingest: one heavy stream at a time — unzipping + parsing ~150 MB
-      // of JSON into batched DB inserts; serial keeps memory bounded.
-      [IngestDrugDataJob.queue]: 1,
       default: 3,
     }
 

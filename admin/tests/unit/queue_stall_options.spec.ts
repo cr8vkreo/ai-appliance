@@ -10,8 +10,6 @@ import {
 const QUEUES = {
   embedFile: 'file-embeddings',
   download: 'downloads',
-  drugDownload: 'drug-download',
-  drugIngest: 'drug-ingest',
 }
 
 const optionsFor = (queue: string) => stallOptionsForQueue(queue, QUEUES)
@@ -69,13 +67,4 @@ test('the two long-running queues take opposite stall policies', () => {
     download.maxStalledCount,
     'non-idempotent chain and resumable download must not share a recovery policy'
   )
-})
-
-test('the drug queues are unchanged', () => {
-  for (const queue of [QUEUES.drugDownload, QUEUES.drugIngest]) {
-    assert.deepEqual(optionsFor(queue), {
-      lockDuration: LONG_LOCK_DURATION,
-      maxStalledCount: 3,
-    })
-  }
 })

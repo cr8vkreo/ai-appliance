@@ -143,45 +143,6 @@ body {
   color: var(--color-desert-green-foreground);
 }
 
-/* MapLibre popup styling for dark mode */
-[data-theme="dark"] .maplibregl-popup-content {
-  background: #111827;
-  color: #f1f5f9;
-}
-
-[data-theme="dark"] .maplibregl-popup-content input,
-[data-theme="dark"] .maplibregl-popup-content textarea {
-  background: #1e293b;
-  color: #f1f5f9;
-  border-color: #334155;
-}
-
-[data-theme="dark"] .maplibregl-popup-content input::placeholder,
-[data-theme="dark"] .maplibregl-popup-content textarea::placeholder {
-  color: #64748b;
-}
-
-[data-theme="dark"] .maplibregl-popup-tip {
-  border-top-color: #111827;
-}
-
-[data-theme="dark"] .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
-  border-top-color: #111827;
-}
-
-[data-theme="dark"] .maplibregl-popup-anchor-top .maplibregl-popup-tip {
-  border-bottom-color: #111827;
-}
-
-[data-theme="dark"] .maplibregl-popup-close-button {
-  color: #94a3b8;
-}
-
-[data-theme="dark"] .maplibregl-popup-close-button:hover {
-  color: #f1f5f9;
-  background: #1e293b;
-}
-
 /* Base (hidden scrollbar + fade hint) */
 .themed-scrollbar {
   scrollbar-width: none; /* Firefox */

@@ -209,7 +209,7 @@ export default function AppShell({
         <span className="font-semibold text-text-primary">{BRAND.name}</span>
       </div>
 
-      <div className={classNames('lg:pl-64', fullHeight && 'h-[calc(100dvh-3.5rem)] lg:h-screen')}>
+      <div className={classNames('lg:pl-64', fullHeight ? 'h-[calc(100dvh-3.5rem)] lg:h-screen' : undefined)}>
         <div className={classNames(fullHeight ? "h-full" : "min-h-screen")}>{children}</div>
       </div>
     </div>

@@ -9,16 +9,12 @@ import {
 import { createHash } from 'crypto'
 import { DockerService } from '#services/docker_service'
 import { ZimService } from '#services/zim_service'
-import { MapService } from '#services/map_service'
 import { RagService } from '#services/rag_service'
 import { OllamaService } from '#services/ollama_service'
 import { EmbedFileJob } from './embed_file_job.js'
 import { basename, join, resolve, sep } from 'node:path'
 import { ZIM_STORAGE_PATH } from '../utils/fs.js'
 import { filenameBelongsToResource } from '../utils/resource_aliases.js'
-
-/** Maps live under `<cwd>/storage/maps/pmtiles`; no shared constant exists. */
-const MAP_STORAGE_PATH = '/storage/maps'
 
 /**
  * Guard for the outdated-file deletion in {@link RunDownloadJob} `onComplete`:
@@ -34,10 +30,10 @@ function isSafeOldContentPath(
   filetype: string,
   previousIds: string[] = []
 ): boolean {
-  const root =
-    filetype === 'zim'
-      ? join(process.cwd(), ZIM_STORAGE_PATH)
-      : join(process.cwd(), MAP_STORAGE_PATH)
+  // Only ZIM content is replaced in place now that maps were removed; anything else
+  // (e.g. a leftover map file) is never deleted by this path.
+  if (filetype !== 'zim') return false
+  const root = join(process.cwd(), ZIM_STORAGE_PATH)
   const resolved = resolve(oldFilePath)
   if (!resolved.startsWith(root + sep)) return false
   // A renamed resource's previous file still carries its former id (#1171).
@@ -312,9 +308,6 @@ export class RunDownloadJob {
                   }
                 }
               }
-            } else if (filetype === 'map') {
-              const mapsService = new MapService()
-              await mapsService.downloadRemoteSuccessCallback([url], false)
             }
           } catch (error) {
             console.error(

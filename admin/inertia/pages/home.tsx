@@ -2,8 +2,6 @@ import {
   IconBolt,
   IconBox,
   IconHelp,
-  IconMapRoute,
-  IconPill,
   IconSettings,
   IconWifiOff,
 } from '@tabler/icons-react'
@@ -21,38 +19,11 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import api from '~/lib/api'
 import Alert from '~/components/Alert'
-import WhatsNewBanner from '~/components/WhatsNewBanner'
 import { SERVICE_NAMES } from '../../constants/service_names'
 import LinkTileModal from '~/components/LinkTileModal'
 import { IconPlus, IconPencil, IconTrash, IconExternalLink } from '@tabler/icons-react'
 import { useState } from 'react'
 import { linkTileColor } from '../../constants/link_tile_colors'
-
-// Maps is a Core Capability (display_order: 4)
-const MAPS_ITEM = {
-  label: 'Maps',
-  to: '/maps',
-  target: '',
-  description: 'View offline maps',
-  icon: <IconMapRoute size={48} />,
-  installed: true,
-  displayOrder: 4,
-  poweredBy: null,
-}
-
-// Drug Reference + "When to use what" — offline medical reference tiles.
-// icon and displayOrder here are a reasonable default; both are open for the
-// maintainer to re-pick to fit the dashboard's ordering conventions.
-const DRUG_REFERENCE_ITEM = {
-  label: 'Drug Reference',
-  to: '/drug-reference',
-  target: '',
-  description: 'Offline FDA drug labels. Search by drug name or by symptom',
-  icon: <IconPill size={48} />,
-  installed: true,
-  displayOrder: 5,
-  poweredBy: null,
-}
 
 // System items shown after all apps
 const SYSTEM_ITEMS = [
@@ -116,10 +87,6 @@ export default function Home(props: {
   system: {
     services: ServiceSlim[]
   }
-  // Server-computed: true when the offline FDA drug dataset is installed or
-  // installing (curated Medicine tier). Gates the two medical-reference tiles
-  // below so they only appear once the data exists.
-  drugReferenceInstalled: boolean
 }) {
   const items: DashboardItem[] = []
   const updateInfo = useUpdateAvailable();
@@ -207,16 +174,6 @@ export default function Home(props: {
       })
     })
 
-  // Add Maps as a Core Capability
-  items.push(MAPS_ITEM)
-
-  // Add the offline medical-reference tiles only once the FDA drug dataset is
-  // installed (or installing) via the curated Medicine tier. Both tiles read the
-  // same drug_labels table, so they gate together off one server-computed flag.
-  if (props.drugReferenceInstalled) {
-    items.push(DRUG_REFERENCE_ITEM)
-  }
-
   // Add system items
   items.push(...SYSTEM_ITEMS)
 
@@ -244,7 +201,6 @@ export default function Home(props: {
           </div>
         )
       }
-      <WhatsNewBanner />
       {
         rerunBanner?.show && (
           <div className='flex justify-center items-center px-4 pt-4 w-full'>

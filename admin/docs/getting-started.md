@@ -61,13 +61,12 @@ If this is your first time using NOMAD, the Easy Setup wizard will help you get 
 
 ![Easy Setup Wizard — Step 1: Choose your capabilities](/docs/easy-setup-step1.webp)
 
-The wizard walks you through four simple steps:
-1. **Capabilities** — Choose what to enable: Information Library, AI Assistant, Education Platform, Maps, Data Tools, and Notes
-2. **Maps** — Select geographic regions for offline maps
-3. **Content** — Choose curated content collections with Essential, Standard, or Comprehensive tiers
+The wizard walks you through three simple steps:
+1. **Capabilities** — Choose what to enable: Information Library, AI Assistant, Education Platform, Data Tools, and Notes
+2. **Content** — Choose curated content collections with Essential, Standard, or Comprehensive tiers
 
 ![Content tiers — Essential, Standard, and Comprehensive](/docs/easy-setup-tiers.webp)
-4. **Review** — Confirm your selections and start downloading
+3. **Review** — Confirm your selections and start downloading
 
 Depending on what you selected, downloads may take a while. You can monitor progress in the Settings area, continue using features that are already installed, or leave your server running overnight for large downloads.
 
@@ -162,28 +161,6 @@ The Knowledge Base lets you upload documents so the AI can reference them when a
 
 ---
 
-### Maps — Offline Navigation
-
-![Offline maps viewer](/docs/maps.webp)
-
-View maps without internet. Download the regions you need before going offline.
-
-**How to use it:**
-1. Click **Maps** from the Command Center
-2. Navigate by dragging and zooming
-3. Search for locations using the search bar
-
-**To add more map regions:**
-1. Go to **Settings → Maps Manager**
-2. Select the regions you need
-3. Click Download
-
-**Tip:** Download maps for areas you travel to frequently, plus neighboring regions just in case.
-
-**[Open Maps →](/maps)**
-
----
-
 ## Managing Your Server
 
 ### Adding More Content
@@ -192,7 +169,6 @@ As your needs change, you can add more content anytime:
 
 - **More apps:** Settings → Supply Depot
 - **More references:** Settings → Content Explorer or Content Manager
-- **More map regions:** Settings → Maps Manager
 - **More educational content:** Through Kolibri's built-in content browser
 
 ### Wikipedia Selector
