@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import StyledTable from '~/components/StyledTable'
 import SettingsLayout from '~/layouts/SettingsLayout'
 import { NomadOllamaModel } from '../../../types/ollama'
@@ -18,7 +18,7 @@ import Select from '~/components/inputs/Select'
 import StyledSectionHeader from '~/components/StyledSectionHeader'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Input from '~/components/inputs/Input'
-import { IconSearch, IconRefresh } from '@tabler/icons-react'
+import { IconSearch } from '@tabler/icons-react'
 import { formatBytes } from '~/lib/util'
 import useDebounce from '~/hooks/useDebounce'
 import ActiveModelDownloads from '~/components/ActiveModelDownloads'
@@ -104,19 +104,18 @@ export default function ModelsPage(props: {
     setQuery(val)
   }, 300)
 
-  const forceRefreshRef = useRef(false)
-  const [isForceRefreshing, setIsForceRefreshing] = useState(false)
+  const [customModel, setCustomModel] = useState('')
+  const customModelValid = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._\-/]*(:[A-Za-z0-9._-]+)?$/.test(
+    customModel.trim()
+  )
 
-  const { data: availableModelData, isFetching, refetch } = useQuery({
+  const { data: availableModelData, isFetching } = useQuery({
     queryKey: ['ollama', 'availableModels', query, limit],
     queryFn: async () => {
-      const force = forceRefreshRef.current
-      forceRefreshRef.current = false
       const res = await api.getAvailableModels({
         query,
         recommendedOnly: false,
         limit,
-        force: force || undefined,
       })
       if (!res) {
         return {
@@ -129,12 +128,10 @@ export default function ModelsPage(props: {
     initialData: { models: props.models.availableModels, hasMore: false },
   })
 
-  async function handleForceRefresh() {
-    forceRefreshRef.current = true
-    setIsForceRefreshing(true)
-    await refetch()
-    setIsForceRefreshing(false)
-    addNotification({ message: 'Model list refreshed from remote.', type: 'success' })
+  function installCustomModel() {
+    if (!customModelValid) return
+    handleInstallModel(customModel.trim())
+    setCustomModel('')
   }
 
   async function handleInstallModel(modelName: string) {
@@ -543,16 +540,10 @@ export default function ModelsPage(props: {
               className="w-1/3"
               leftIcon={<IconSearch className="w-5 h-5 text-text-muted" />}
             />
-            <StyledButton
-              variant="secondary"
-              onClick={handleForceRefresh}
-              icon="IconRefresh"
-              loading={isForceRefreshing}
-              className='mt-1'
-            >
-              Refresh Models
-            </StyledButton>
           </div>
+          <p className="mt-2 text-sm text-text-muted">
+            These models are tested with the AI Appliance. Expand a model to see its sizes.
+          </p>
           <StyledTable<NomadOllamaModel>
             className="font-semibold mt-4"
             rowLines={true}
@@ -568,14 +559,6 @@ export default function ModelsPage(props: {
                     </div>
                   )
                 },
-              },
-              {
-                accessor: 'estimated_pulls',
-                title: 'Estimated Pulls',
-              },
-              {
-                accessor: 'model_last_updated',
-                title: 'Last Updated',
               },
             ]}
             data={availableModelData?.models || []}
@@ -662,6 +645,45 @@ export default function ModelsPage(props: {
               >
                 Load More
               </StyledButton>
+            )}
+          </div>
+
+          <StyledSectionHeader title="Install a model by name" className="mt-12 mb-4" />
+          <div className="bg-surface-primary rounded-lg border shadow-md p-6">
+            <p className="text-sm text-text-secondary">
+              Any model from the Ollama library can be installed by typing its name, for example{' '}
+              <code>mistral:7b</code> or <code>phi4</code>. Models outside the list above are not
+              tested with the AI Appliance; check their size before downloading.
+            </p>
+            <form
+              className="flex flex-col sm:flex-row gap-3 mt-4 sm:items-start"
+              onSubmit={(e) => {
+                e.preventDefault()
+                installCustomModel()
+              }}
+            >
+              <Input
+                name="customModel"
+                label=""
+                placeholder="Model name, e.g. mistral:7b"
+                value={customModel}
+                onChange={(e) => setCustomModel(e.target.value)}
+                className="sm:w-1/2"
+                containerClassName="!mt-0"
+              />
+              <StyledButton
+                variant="primary"
+                icon="IconDownload"
+                disabled={!customModelValid}
+                onClick={installCustomModel}
+              >
+                Install
+              </StyledButton>
+            </form>
+            {customModel.trim() !== '' && !customModelValid && (
+              <p className="mt-2 text-sm text-red-600">
+                Use only letters, numbers, dots, dashes, slashes and one ":" before the size.
+              </p>
             )}
           </div>
         </main>

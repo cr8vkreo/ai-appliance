@@ -6,7 +6,7 @@ import { RagPipelineService } from '#services/rag_pipeline_service'
 import { RagService } from '#services/rag_service'
 import Service from '#models/service'
 import KVStore from '#models/kv_store'
-import { modelNameSchema } from '#validators/download'
+import { downloadModelNameSchema, modelNameSchema } from '#validators/download'
 import { chatSchema, getAvailableModelsSchema, unloadChatModelsSchema } from '#validators/ollama'
 import { assertNotCloudMetadataUrl } from '#validators/common'
 import { inject } from '@adonisjs/core'
@@ -539,7 +539,7 @@ export default class OllamaController {
   }
 
   async dispatchModelDownload({ request }: HttpContext) {
-    const reqData = await request.validateUsing(modelNameSchema)
+    const reqData = await request.validateUsing(downloadModelNameSchema)
     await this.ollamaService.dispatchModelDownload(reqData.model)
     return {
       success: true,

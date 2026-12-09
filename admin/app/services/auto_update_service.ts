@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import { ADMIN_IMAGE_REPO, GITHUB_RELEASES_API } from '../../constants/distribution.js'
 import logger from '@adonisjs/core/services/logger'
 import axios from 'axios'
 import { DateTime } from 'luxon'
@@ -18,8 +19,8 @@ import {
 } from '../utils/image_disk_preflight.js'
 
 /** Docker image repository for the NOMAD admin/core image (tag applied per-release). */
-const NOMAD_IMAGE_REPO = 'ghcr.io/crosstalk-solutions/project-nomad'
-const RELEASES_URL = 'https://api.github.com/repos/Crosstalk-Solutions/project-nomad/releases'
+const NOMAD_IMAGE_REPO = ADMIN_IMAGE_REPO
+const RELEASES_URL = GITHUB_RELEASES_API
 
 /** Defaults for user-configurable settings (server-local time window + cool-off). */
 const DEFAULT_WINDOW_START = '02:00'

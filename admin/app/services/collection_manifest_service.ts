@@ -1,4 +1,4 @@
-import axios from 'axios'
+import { readBundledCollection } from '../utils/bundled_collections.js'
 import vine from '@vinejs/vine'
 import logger from '@adonisjs/core/services/logger'
 import { DateTime } from 'luxon'
@@ -25,9 +25,10 @@ import type {
   SpecTier,
 } from '../../types/collections.js'
 
-const SPEC_URLS: Record<ManifestType, string> = {
-  zim_categories: 'https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/collections/kiwix-categories.json',
-  wikipedia: 'https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/collections/wikipedia.json',
+// Catalogs ship inside each release (see readBundledCollection).
+const SPEC_FILES: Record<ManifestType, 'kiwix-categories.json' | 'wikipedia.json'> = {
+  zim_categories: 'kiwix-categories.json',
+  wikipedia: 'wikipedia.json',
 }
 
 const VALIDATORS: Record<ManifestType, any> = {
@@ -40,11 +41,9 @@ export class CollectionManifestService {
 
   async fetchAndCacheSpec(type: ManifestType): Promise<boolean> {
     try {
-      const response = await axios.get(SPEC_URLS[type], { timeout: 15000 })
-
       const validated = await vine.validate({
         schema: VALIDATORS[type],
-        data: response.data,
+        data: await readBundledCollection(SPEC_FILES[type]),
       })
 
       const existing = await CollectionManifest.find(type)
@@ -75,7 +74,7 @@ export class CollectionManifestService {
 
       return changed
     } catch (error) {
-      logger.error(`[CollectionManifestService] Failed to fetch spec for ${type}:`, error?.message || error)
+      logger.error(`[CollectionManifestService] Failed to load bundled spec for ${type}:`, error?.message || error)
       return false
     }
   }

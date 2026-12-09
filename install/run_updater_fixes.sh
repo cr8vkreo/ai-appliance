@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# Project NOMAD - One-Time Updater Fix Script
+# AI Appliance - One-Time Updater Fix Script
 #
-# Script                | Project NOMAD One-Time Updater Fix Script
+# Script                | AI Appliance One-Time Updater Fix Script
 # Version               | 1.0.0
-# Author                | Crosstalk Solutions, LLC
-# Website               | https://crosstalksolutions.com
+# Based on              | Project NOMAD by Crosstalk Solutions, LLC (Apache-2.0)
+# Website               | https://github.com/cr8vkreo/ai-appliance
 #
 # PURPOSE:
 #   This is a one-time migration script. It deploys two fixes to the sidecar
@@ -45,8 +45,8 @@ COMPOSE_FILE="${NOMAD_DIR}/compose.yml"
 SIDECAR_DIR="${NOMAD_DIR}/sidecar-updater"
 COMPOSE_PROJECT_NAME="project-nomad"
 
-SIDECAR_DOCKERFILE_URL="https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/install/sidecar-updater/Dockerfile"
-SIDECAR_SCRIPT_URL="https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/install/sidecar-updater/update-watcher.sh"
+SIDECAR_DOCKERFILE_URL="https://raw.githubusercontent.com/cr8vkreo/ai-appliance/refs/heads/main/install/sidecar-updater/Dockerfile"
+SIDECAR_SCRIPT_URL="https://raw.githubusercontent.com/cr8vkreo/ai-appliance/refs/heads/main/install/sidecar-updater/update-watcher.sh"
 
 ###############################################################################
 # Pre-flight Checks
@@ -97,7 +97,7 @@ check_docker_running() {
 check_compose_file() {
   if [[ ! -f "$COMPOSE_FILE" ]]; then
     echo -e "${RED}#${RESET} compose.yml not found at ${COMPOSE_FILE}."
-    echo -e "${RED}#${RESET} Please ensure Project NOMAD is installed before running this script."
+    echo -e "${RED}#${RESET} Please ensure the AI Appliance is installed before running this script."
     exit 1
   fi
   echo -e "${GREEN}#${RESET} Found compose.yml at ${COMPOSE_FILE}.\n"
@@ -106,7 +106,7 @@ check_compose_file() {
 check_sidecar_dir() {
   if [[ ! -d "$SIDECAR_DIR" ]]; then
     echo -e "${RED}#${RESET} Sidecar directory not found at ${SIDECAR_DIR}."
-    echo -e "${RED}#${RESET} Please ensure Project NOMAD is installed before running this script."
+    echo -e "${RED}#${RESET} Please ensure the AI Appliance is installed before running this script."
     exit 1
   fi
   echo -e "${GREEN}#${RESET} Found sidecar directory at ${SIDECAR_DIR}.\n"
@@ -211,7 +211,7 @@ verify_sidecar_running() {
 ###############################################################################
 
 echo -e "${GREEN}#########################################################################${RESET}"
-echo -e "${GREEN}#${RESET}         Project NOMAD — One-Time Updater Fix Script               ${GREEN}#${RESET}"
+echo -e "${GREEN}#${RESET}         AI Appliance — One-Time Updater Fix Script               ${GREEN}#${RESET}"
 echo -e "${GREEN}#########################################################################${RESET}\n"
 
 check_is_bash

@@ -1,22 +1,19 @@
 /**
- * Curated starter tags shown in the collection picker. These are just
- * suggested defaults — the actual set of usable tags is open-ended, since
- * `collection` is a free-form string and getKnowledgeCollections() returns
- * whatever's actually in use (see RagService). Kept general-purpose rather
- * than survival-specific so NOMAD's Knowledge Base reads well for home-lab,
- * reference, and everyday use too.
+ * Suggested collection names shown in the collection picker. Collections are
+ * free-form, so these are only starting points; whatever is in use is listed
+ * too (see RagService.getKnowledgeCollections()).
  */
 export const KB_COLLECTIONS = [
-  'recipes',
-  'diy',
-  'health',
-  'technology',
+  'policies',
+  'procedures',
+  'hr',
+  'sales',
   'finance',
-  'travel',
-  'hobbies',
+  'legal',
+  'products',
+  'customers',
+  'training',
   'reference',
-  'survival',
-  'energy',
 ] as const
 
 export type KbCollection = (typeof KB_COLLECTIONS)[number]

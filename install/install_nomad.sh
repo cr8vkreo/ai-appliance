@@ -1,13 +1,13 @@
 #!/bin/bash
 
-# Project NOMAD Installation Script
+# AI Appliance Installation Script (based on the Project NOMAD installer)
 
 ###################################################################################################################################################################################################
 
-# Script                | Project NOMAD Installation Script
+# Script                | AI Appliance Installation Script
 # Version               | 1.0.0
-# Author                | Crosstalk Solutions, LLC
-# Website               | https://crosstalksolutions.com
+# Based on              | Project NOMAD by Crosstalk Solutions, LLC (Apache-2.0)
+# Website               | https://github.com/cr8vkreo/ai-appliance
 
 ###################################################################################################################################################################################################
 #                                                                                                                                                                                                 #
@@ -28,12 +28,14 @@ GREEN='\033[1;32m' # Light Green.
 #                                                                                                                                                                                                 #
 ###################################################################################################################################################################################################
 
-WHIPTAIL_TITLE="Project NOMAD Installation"
+WHIPTAIL_TITLE="AI Appliance Installation"
+# Install location is unchanged from Project NOMAD so existing data is kept.
 NOMAD_DIR="/opt/project-nomad"
-MANAGEMENT_COMPOSE_FILE_URL="https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/install/management_compose.yaml"
-START_SCRIPT_URL="https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/install/start_nomad.sh"
-STOP_SCRIPT_URL="https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/install/stop_nomad.sh"
-UPDATE_SCRIPT_URL="https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/install/update_nomad.sh"
+REPO_RAW_BASE="https://raw.githubusercontent.com/cr8vkreo/ai-appliance/refs/heads/main"
+MANAGEMENT_COMPOSE_FILE_URL="${REPO_RAW_BASE}/install/management_compose.yaml"
+START_SCRIPT_URL="${REPO_RAW_BASE}/install/start_nomad.sh"
+STOP_SCRIPT_URL="${REPO_RAW_BASE}/install/stop_nomad.sh"
+UPDATE_SCRIPT_URL="${REPO_RAW_BASE}/install/update_nomad.sh"
 script_option_debug='true'
 accepted_terms='false'
 local_ip_address=''
@@ -59,15 +61,15 @@ banner() {
   echo ""
   echo -e "${GREEN}"
   cat <<'NOMAD_ART'
-                             P R O J E C T
-                    _   _  ___  __  __    _    ____
-                   | \ | |/ _ \|  \/  |  / \  |  _ \
-                   |  \| | | | | |\/| | / _ \ | | | |
-                   | |\  | |_| | |  | |/ ___ \| |_| |
-                   |_| \_|\___/|_|  |_/_/   \_\____/
+                 _    ___     _                _ _
+                / \  |_ _|   / \   _ __  _ __ | (_) __ _ _ __   ___ ___
+               / _ \  | |   / _ \ | '_ \| '_ \| | |/ _` | '_ \ / __/ _ \
+              / ___ \ | |  / ___ \| |_) | |_) | | | (_| | | | | (_|  __/
+             /_/   \_\___|/_/   \_\ .__/| .__/|_|_|\__,_|_| |_|\___\___|
+                                   |_|   |_|
 NOMAD_ART
   echo -e "${RESET}"
-  echo -e "${WHITE_R}                 Offline knowledge and education server${RESET}\n"
+  echo -e "${WHITE_R}                    Your offline AI workspace for business${RESET}\n"
   echo -e "${GREEN}#########################################################################${RESET}\n"
 }
 
@@ -107,7 +109,7 @@ check_is_x86_64() {
   local arch
   arch="$(uname -m)"
   if [[ "${arch}" != "x86_64" && "${arch}" != "amd64" ]]; then
-    echo -e "${YELLOW}#${RESET} WARNING: Detected architecture '${arch}'. NOMAD officially supports x86_64 only.\\n"
+    echo -e "${YELLOW}#${RESET} WARNING: Detected architecture '${arch}'. The AI Appliance officially supports x86_64 only.\\n"
     echo -e "${YELLOW}#${RESET} ARM64/aarch64 support is tracked in PR #419 and is not yet ready.\\n"
     echo -e "${YELLOW}#${RESET} Continuing on an unsupported architecture will likely fail and may leave\\n"
     echo -e "${YELLOW}#${RESET} partial Docker images and files behind that you'll need to clean up manually.\\n"
@@ -370,8 +372,8 @@ setup_nvidia_container_toolkit() {
 }
 
 get_install_confirmation(){
-  echo -e "${YELLOW}#${RESET} This script will install Project NOMAD and its dependencies on your machine."
-  echo -e "${YELLOW}#${RESET} If you already have Project NOMAD installed with customized config or data, please be aware that running this installation script may overwrite existing files and configurations. It is highly recommended to back up any important data/configs before proceeding."
+  echo -e "${YELLOW}#${RESET} This script will install the AI Appliance and its dependencies on your machine."
+  echo -e "${YELLOW}#${RESET} If you already have the AI Appliance (or Project NOMAD) installed with customized config or data, please be aware that running this installation script may overwrite existing files and configurations. It is highly recommended to back up any important data/configs before proceeding."
   read -p "Are you sure you want to continue? (y/N): " choice
   case "$choice" in
     y|Y )
@@ -389,9 +391,9 @@ accept_terms() {
   echo "License Agreement & Terms of Use"
   echo "__________________________"
   printf "\n\n"
-  echo "Project NOMAD is licensed under the Apache License 2.0. The full license can be found at https://www.apache.org/licenses/LICENSE-2.0 or in the LICENSE file of this repository."
+  echo "The AI Appliance is based on Project NOMAD by Crosstalk Solutions and is licensed under the Apache License 2.0. The full license can be found at https://www.apache.org/licenses/LICENSE-2.0 or in the LICENSE file of this repository."
   printf "\n"
-  echo "By accepting this agreement, you acknowledge that you have read and understood the terms and conditions of the Apache License 2.0 and agree to be bound by them while using Project NOMAD"
+  echo "By accepting this agreement, you acknowledge that you have read and understood the terms and conditions of the Apache License 2.0 and agree to be bound by them while using the AI Appliance"
   echo -e "\n\n"
   read -p "I have read and accept License Agreement & Terms of Use (y/N)? " choice
   case "$choice" in
@@ -408,7 +410,7 @@ accept_terms() {
 create_nomad_directory(){
   # Ensure the main installation directory exists
   if [[ ! -d "$NOMAD_DIR" ]]; then
-    echo -e "${YELLOW}#${RESET} Creating directory for Project NOMAD at $NOMAD_DIR...\\n"
+    echo -e "${YELLOW}#${RESET} Creating directory for the AI Appliance at $NOMAD_DIR...\\n"
     sudo mkdir -p "$NOMAD_DIR"
     sudo chown "$(whoami):$(whoami)" "$NOMAD_DIR"
 
@@ -606,12 +608,12 @@ run_host_preflight() {
     done < <(get_published_management_ports "$compose_file")
 
     if [[ "$port_conflict" == true ]]; then
-      echo -e "${RED}#${RESET} If Project NOMAD is already installed on this host, these ports are expected to be in use. Rerunning the installer is not an update path and will reset the database."
+      echo -e "${RED}#${RESET} If the AI Appliance is already installed on this host, these ports are expected to be in use. Rerunning the installer is not an update path and will reset the database."
     fi
   fi
 
   if [[ "$failed" == true ]]; then
-    echo -e "${RED}#${RESET} Project NOMAD host preflight failed before installation resources were created."
+    echo -e "${RED}#${RESET} AI Appliance host preflight failed before installation resources were created."
     exit 1
   fi
 
@@ -740,12 +742,11 @@ verify_gpu_setup() {
 }
 
 success_message() {
-  echo -e "${GREEN}#${RESET} Project NOMAD installation completed successfully!\\n"
+  echo -e "${GREEN}#${RESET} AI Appliance installation completed successfully!\\n"
   echo -e "${GREEN}#${RESET} Installation files are located at /opt/project-nomad\\n\n"
-  echo -e "${GREEN}#${RESET} Project NOMAD's Command Center should automatically start whenever your device reboots. However, if you need to start it manually, you can always do so by running: ${WHITE_R}${NOMAD_DIR}/start_nomad.sh${RESET}\\n"
+  echo -e "${GREEN}#${RESET} The AI Appliance should automatically start whenever your device reboots. However, if you need to start it manually, you can always do so by running: ${WHITE_R}${NOMAD_DIR}/start_nomad.sh${RESET}\\n"
   echo -e "${GREEN}#${RESET} You can now access the management interface at http://localhost:8080 or http://${local_ip_address}:8080\\n"
-  echo -e "${GREEN}#${RESET} Thank you for supporting Project NOMAD!\\n"
-}
+  }
 
 ###################################################################################################################################################################################################
 #                                                                                                                                                                                                 #

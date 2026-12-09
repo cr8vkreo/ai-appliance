@@ -1,4 +1,5 @@
 import vine from '@vinejs/vine'
+import { OLLAMA_MODEL_NAME } from '../utils/model_catalog.js'
 
 export const downloadJobsByFiletypeSchema = vine.compile(
   vine.object({
@@ -11,5 +12,12 @@ export const downloadJobsByFiletypeSchema = vine.compile(
 export const modelNameSchema = vine.compile(
   vine.object({
     model: vine.string(),
+  })
+)
+
+/** Downloads accept typed names, so only the Ollama name format is allowed. */
+export const downloadModelNameSchema = vine.compile(
+  vine.object({
+    model: vine.string().trim().maxLength(200).regex(OLLAMA_MODEL_NAME),
   })
 )

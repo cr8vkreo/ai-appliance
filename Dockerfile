@@ -41,27 +41,16 @@ ARG VCS_REF
 ARG TARGETARCH
 
 # Labels
-LABEL org.opencontainers.image.title="Project NOMAD" \
-      org.opencontainers.image.description="The Project NOMAD Official Docker image" \
+LABEL org.opencontainers.image.title="AI Appliance" \
+      org.opencontainers.image.description="Offline AI workspace for business: local AI assistant, knowledge base, tutorials and offline library" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.created="${BUILD_DATE}" \
       org.opencontainers.image.revision="${VCS_REF}" \
-      org.opencontainers.image.vendor="Crosstalk Solutions, LLC" \
-      org.opencontainers.image.documentation="https://github.com/CrosstalkSolutions/project-nomad/blob/main/README.md" \
-      org.opencontainers.image.source="https://github.com/CrosstalkSolutions/project-nomad" \
+      org.opencontainers.image.documentation="https://github.com/cr8vkreo/ai-appliance/blob/main/README.md" \
+      org.opencontainers.image.source="https://github.com/cr8vkreo/ai-appliance" \
       org.opencontainers.image.licenses="Apache-2.0"
 
 ENV NODE_ENV=production
-
-# Creator Packs entitlement key, injected into OFFICIAL release builds at build
-# time (--build-arg CREATOR_PACKS_APP_KEY=... from the CREATOR_PACKS_APP_KEY CI
-# secret; see build-primary-image.yml). Baked as an ENV so admin/start/env.ts
-# reads it at runtime. Empty by default, so builds from source (and any build
-# without the secret) ship UNCONFIGURED and hide the Creator Packs UI. The key
-# lands in this public image layer (extractable — the accepted ceiling); rotate
-# via `wrangler secret put APP_KEY` + a new image if it leaks.
-ARG CREATOR_PACKS_APP_KEY=""
-ENV CREATOR_PACKS_APP_KEY=$CREATOR_PACKS_APP_KEY
 
 WORKDIR /app
 COPY --from=production-deps /app/node_modules /app/node_modules
@@ -74,6 +63,11 @@ RUN echo "{\"version\":\"${VERSION}\"}" > /app/version.json
 # Copy docs and README for access within the container
 COPY admin/docs /app/docs
 COPY README.md /app/README.md
+
+# Catalogs (library collections, Wikipedia options) ship with each release,
+# and so does the small starter Wikipedia the offline library installs first.
+COPY collections/kiwix-categories.json collections/wikipedia.json /app/collections/
+COPY install/wikipedia_en_100_mini_2026-01.zim /app/starter/
 
 # Copy entrypoint script and ensure it's executable
 COPY install/entrypoint.sh /usr/local/bin/entrypoint.sh

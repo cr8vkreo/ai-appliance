@@ -1,93 +1,148 @@
-name: Release SemVer
+name: Release
 
-on: workflow_dispatch
+# Publishes a new AI Appliance version. Run it from the Actions tab
+# ("Release" → "Run workflow") and type the version number.
+#
+# Order matters: the three images are built and pushed FIRST, and the GitHub
+# release (which appliances watch for updates) is created only after all of
+# them exist. An appliance can never see a version it cannot download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number without "v", e.g. 2.0.0 (test versions: 2.1.0-rc.1)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Test version? Only appliances with Early Access turned on will be offered it.'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  check_authorization:
-    name: Check authorization to release new version
+  check:
+    name: Check version
     runs-on: ubuntu-latest
-    outputs:
-      isAuthorized: ${{ steps.check-auth.outputs.is_authorized }}
+    # Only the repository owner can publish releases.
+    if: github.triggering_actor == github.repository_owner
     steps:
-      - name: check-auth
-        id: check-auth
-        run: echo "is_authorized=${{ contains(secrets.DEPLOYMENT_AUTHORIZED_USERS, github.triggering_actor) }}" >> $GITHUB_OUTPUT
-  release:
-    name: Release
-    needs: check_authorization
-    if: needs.check_authorization.outputs.isAuthorized == 'true'
-    runs-on: ubuntu-latest
-    outputs:
-      didRelease: ${{ steps.semver.outputs.new_release_published }}
-      newVersion: ${{ steps.semver.outputs.new_release_version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - name: Validate version number
+        env:
+          VERSION: ${{ inputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$VERSION' is not a version number like 2.0.0 or 2.1.0-rc.1"; exit 1
+          fi
+          if [[ "$PRERELEASE" != "true" && "$VERSION" == *-* ]]; then
+            echo "::error::Versions with a dash (like -rc.1) must be published as test versions"; exit 1
+          fi
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          persist-credentials: false
-      - name: Sync tags
-        run: git fetch --tags --force
-      - name: semantic-release
-        uses: cycjimmy/semantic-release-action@v6
-        id: semver
-        env:
-          GITHUB_TOKEN: ${{ secrets.COSMISTACKBOT_ACCESS_TOKEN }}
-          GIT_AUTHOR_NAME: cosmistack-bot
-          GIT_AUTHOR_EMAIL: dev@cosmistack.com
-          GIT_COMMITTER_NAME: cosmistack-bot
-          GIT_COMMITTER_EMAIL: dev@cosmistack.com
-
-      - name: Finalize release notes
-        # Skip for pre-releases (versions containing a hyphen, e.g. 1.27.0-rc.1)
-        if: |
-          steps.semver.outputs.new_release_published == 'true' &&
-          !contains(steps.semver.outputs.new_release_version, '-')
-        id: finalize-notes
-        env:
-          GITHUB_REPOSITORY: ${{ github.repository }}
+      - name: Make sure this version is new
         run: |
-          git pull origin main
-          chmod +x .github/scripts/finalize-release-notes.sh
-          EXIT_CODE=0
-          .github/scripts/finalize-release-notes.sh \
-            "${{ steps.semver.outputs.new_release_version }}" \
-            admin/docs/release-notes.md || EXIT_CODE=$?
-          if [[ "$EXIT_CODE" -eq 0 ]]; then
-            echo "has_notes=true" >> $GITHUB_OUTPUT
-          else
-            echo "has_notes=false" >> $GITHUB_OUTPUT
+          if git rev-parse -q --verify "refs/tags/v${{ inputs.version }}" >/dev/null; then
+            echo "::error::Version v${{ inputs.version }} already exists"; exit 1
           fi
 
-      - name: Commit finalized release notes
-        if: |
-          steps.semver.outputs.new_release_published == 'true' &&
-          steps.finalize-notes.outputs.has_notes == 'true' &&
-          !contains(steps.semver.outputs.new_release_version, '-')
+  images:
+    name: Build ${{ matrix.name }}
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: ai-appliance
+            context: .
+            file: Dockerfile
+          - name: ai-appliance-updater
+            context: install/sidecar-updater
+            file: install/sidecar-updater/Dockerfile
+          - name: ai-appliance-disk-collector
+            context: install/sidecar-disk-collector
+            file: install/sidecar-disk-collector/Dockerfile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Stamp release notes inside the image
+        # The in-app release notes then show this version instead of "Unreleased".
+        if: matrix.name == 'ai-appliance' && !inputs.prerelease
         run: |
-          git config user.name "cosmistack-bot"
-          git config user.email "dev@cosmistack.com"
-          git remote set-url origin https://x-access-token:${{ secrets.COSMISTACKBOT_ACCESS_TOKEN }}@github.com/${{ github.repository }}.git
+          chmod +x .github/scripts/finalize-release-notes.sh
+          .github/scripts/finalize-release-notes.sh "${{ inputs.version }}" admin/docs/release-notes.md || true
+          rm -f admin/docs/release-notes.md.section
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ inputs.version }}
+            ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:v${{ inputs.version }}
+            ${{ !inputs.prerelease && format('ghcr.io/{0}/{1}:latest', github.repository_owner, matrix.name) || '' }}
+          build-args: |
+            VERSION=${{ inputs.version }}
+            VCS_REF=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+  release:
+    name: Publish release
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Prepare release notes
+        id: notes
+        run: |
+          chmod +x .github/scripts/finalize-release-notes.sh
+          if [[ "${{ inputs.prerelease }}" != "true" ]] && \
+             .github/scripts/finalize-release-notes.sh "${{ inputs.version }}" admin/docs/release-notes.md; then
+            echo "file=admin/docs/release-notes.md.section" >> "$GITHUB_OUTPUT"
+            echo "stamped=true" >> "$GITHUB_OUTPUT"
+          else
+            git checkout -- admin/docs/release-notes.md 2>/dev/null || true
+            echo "Version ${{ inputs.version }}." > /tmp/notes.md
+            echo "file=/tmp/notes.md" >> "$GITHUB_OUTPUT"
+            echo "stamped=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save stamped release notes
+        if: steps.notes.outputs.stamped == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add admin/docs/release-notes.md
-          git commit -m "docs(release): finalize v${{ steps.semver.outputs.new_release_version }} release notes [skip ci]"
-          git push origin main
-
-      - name: Update GitHub release body
-        if: |
-          steps.semver.outputs.new_release_published == 'true' &&
-          steps.finalize-notes.outputs.has_notes == 'true' &&
-          !contains(steps.semver.outputs.new_release_version, '-')
+          git commit -m "docs(release): release notes for v${{ inputs.version }} [skip ci]"
+          git push origin HEAD:${{ github.ref_name }}
+      - name: Create GitHub release
         env:
-          GH_TOKEN: ${{ secrets.COSMISTACKBOT_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release edit "v${{ steps.semver.outputs.new_release_version }}" \
-            --notes-file admin/docs/release-notes.md.section
-
-      # Future: Send release notes email
-      # - name: Send release notes email
-      #   if: steps.semver.outputs.new_release_published == 'true' && steps.finalize-notes.outputs.has_notes == 'true'
-      #   run: |
-      #     curl -X POST "https://api.projectnomad.us/api/v1/newsletter/release" \
-      #       -H "Authorization: Bearer ${{ secrets.NOMAD_API_KEY }}" \
-      #       -H "Content-Type: application/json" \
-      #       -d "{\"version\": \"${{ steps.semver.outputs.new_release_version }}\", \"body\": $(cat admin/docs/release-notes.md.section | jq -Rs .)}"
+          gh release create "v${{ inputs.version }}" \
+            --title "AI Appliance ${{ inputs.version }}" \
+            --notes-file "${{ steps.notes.outputs.file }}" \
+            --target "$(git rev-parse HEAD)" \
+            ${{ inputs.prerelease && '--prerelease' || '--latest' }}

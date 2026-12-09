@@ -52,3 +52,21 @@ test('a graphics card counts only when the AI can actually use it', () => {
     vramBytes: null,
   })
 })
+
+import { applianceModelCatalog, OLLAMA_MODEL_NAME } from '../../app/utils/model_catalog.js'
+
+test('settings catalog groups the built-in models by family, every model listed once', () => {
+  const catalog = applianceModelCatalog()
+  const tags = catalog.flatMap((f) => f.tags.map((t) => t.name))
+  assert.deepEqual([...tags].sort(), APPLIANCE_MODELS.map((m) => m.model).sort())
+  const qwen = catalog.find((f) => f.name === 'qwen2.5')!
+  assert.deepEqual(qwen.tags.map((t) => t.name), ['qwen2.5:7b', 'qwen2.5:14b'])
+  assert.ok(catalog.every((f) => f.description.length > 0))
+})
+
+test('typed model names: Ollama format only', () => {
+  for (const ok of ['mistral', 'mistral:7b', 'qwen2.5:14b-instruct-q4_K_M', 'library/phi3:mini', 'hf.co/org/Model-GGUF:Q4_K_M'])
+    assert.match(ok, OLLAMA_MODEL_NAME)
+  for (const bad of ['', ' mistral', 'a b', 'x;rm -rf /', 'model:', '../etc'])
+    assert.doesNotMatch(bad, OLLAMA_MODEL_NAME)
+})

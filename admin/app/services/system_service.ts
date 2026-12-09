@@ -1,4 +1,5 @@
 import Service from '#models/service'
+import { GITHUB_RELEASES_API } from '../../constants/distribution.js'
 import InstalledResource from '#models/installed_resource'
 import { inject } from '@adonisjs/core'
 import { DockerService } from '#services/docker_service'
@@ -53,14 +54,13 @@ export class SystemService {
 
   async getInternetStatus(): Promise<boolean> {
     // Primary endpoint stays Cloudflare's privacy-respecting utility endpoint.
-    // The fallbacks are hosts the application already contacts elsewhere
-    // (GitHub API for update checks, the Project NOMAD API for release-note
-    // subscriptions), so no new third-party services are introduced. They exist
-    // to avoid false "offline" reports on networks that block 1.1.1.1.
+    // The fallbacks are hosts the application already contacts for update
+    // checks and downloads, so no new third-party services are introduced. They
+    // exist to avoid false "offline" reports on networks that block 1.1.1.1.
     const DEFAULT_TEST_URLS = [
       'https://1.1.1.1/cdn-cgi/trace',
       'https://api.github.com',
-      'https://api.projectnomad.us',
+      'https://ghcr.io',
     ]
     const MAX_ATTEMPTS = 3
 
@@ -713,14 +713,14 @@ export class SystemService {
       let latestVersion: string
       if (earlyAccess) {
         const response = await axios.get(
-          'https://api.github.com/repos/Crosstalk-Solutions/project-nomad/releases',
+          GITHUB_RELEASES_API,
           { headers: { Accept: 'application/vnd.github+json' }, timeout: 5000 }
         )
         if (!response?.data?.length) throw new Error('No releases found')
         latestVersion = response.data[0].tag_name.replace(/^v/, '').trim()
       } else {
         const response = await axios.get(
-          'https://api.github.com/repos/Crosstalk-Solutions/project-nomad/releases/latest',
+          `${GITHUB_RELEASES_API}/latest`,
           { headers: { Accept: 'application/vnd.github+json' }, timeout: 5000 }
         )
         if (!response?.data?.tag_name) throw new Error('Invalid response from GitHub API')
@@ -752,34 +752,6 @@ export class SystemService {
         currentVersion: '',
         latestVersion: '',
         message: `Failed to check latest version: ${error instanceof Error ? error.message : error}`,
-      }
-    }
-  }
-
-  async subscribeToReleaseNotes(email: string): Promise<{ success: boolean; message: string }> {
-    try {
-      const response = await axios.post(
-        'https://api.projectnomad.us/api/v1/lists/release-notes/subscribe',
-        { email },
-        { timeout: 5000 }
-      )
-
-      if (response.status === 200) {
-        return {
-          success: true,
-          message: 'Successfully subscribed to release notes',
-        }
-      }
-
-      return {
-        success: false,
-        message: `Failed to subscribe: ${response.statusText}`,
-      }
-    } catch (error) {
-      logger.error('Error subscribing to release notes:', error)
-      return {
-        success: false,
-        message: `Failed to subscribe: ${error instanceof Error ? error.message : error}`,
       }
     }
   }

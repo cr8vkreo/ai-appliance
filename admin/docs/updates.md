@@ -8,7 +8,7 @@ Updates bring fixes, security improvements and new features. Install them while 
 
 You control each of these separately:
 
-1. **The appliance software**: the dashboard, AI Assistant, Knowledge Base and Tutorial Center.
+1. **The appliance software**: the dashboard, AI Assistant, Knowledge Base and Tutorial Center. New versions are published by the appliance's maintainer; the appliance checks for them about twice a day while it is online. **Early Access** in Settings → Updates also offers test versions before their final release; leave it off on appliances your business relies on.
 2. **Apps**: the AI engine, the Offline Library server and any optional apps from **Settings → Apps**.
 3. **Content**: Offline Library collections such as Wikipedia, which publish new editions over time.
 

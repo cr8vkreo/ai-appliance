@@ -1,3 +1,4 @@
+import { readBundledCollection } from '../utils/bundled_collections.js'
 import {
   CatalogLanguage,
   ListRemoteZimFilesResponse,
@@ -46,10 +47,6 @@ import { getHostedContentHeaders } from '../utils/hosted_content_auth.js'
 import { KIWIX_CATALOG_BASE_URL } from '../../constants/kiwix.js'
 
 const ZIM_MIME_TYPES = ['application/x-zim', 'application/x-openzim', 'application/octet-stream']
-const WIKIPEDIA_OPTIONS_URL = 'https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/collections/wikipedia.json'
-
-/** Curated library categories not offered in setup or Content Explorer. */
-const HIDDEN_CURATED_CATEGORIES = new Set(['medicine', 'survival'])
 
 @inject()
 export class ZimService {
@@ -323,10 +320,7 @@ export class ZimService {
 
   async listCuratedCategories(): Promise<CategoryWithStatus[]> {
     const manifestService = new CollectionManifestService()
-    const categories = await manifestService.getCategoriesWithStatus()
-    // The upstream catalog still carries these; they are out of scope for a
-    // business appliance. Content already downloaded stays in Content Manager.
-    return categories.filter((c) => !HIDDEN_CURATED_CATEGORIES.has(c.slug))
+    return manifestService.getCategoriesWithStatus()
   }
 
   async downloadCategoryTier(categorySlug: string, tierSlug: string): Promise<string[] | null> {
@@ -801,8 +795,7 @@ export class ZimService {
 
   async getWikipediaOptions(): Promise<WikipediaOption[]> {
     try {
-      const response = await axios.get(WIKIPEDIA_OPTIONS_URL)
-      const data = response.data
+      const data = await readBundledCollection('wikipedia.json')
 
       const validated = await vine.validate({
         schema: wikipediaOptionsFileSchema,
@@ -811,8 +804,8 @@ export class ZimService {
 
       return validated.options
     } catch (error) {
-      logger.error(`[ZimService] Failed to fetch Wikipedia options:`, error)
-      throw new Error('Failed to fetch Wikipedia options')
+      logger.error(`[ZimService] Failed to load Wikipedia options:`, error)
+      throw new Error('Failed to load Wikipedia options')
     }
   }
 

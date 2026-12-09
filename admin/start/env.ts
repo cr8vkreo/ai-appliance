@@ -58,13 +58,6 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   /*
   |----------------------------------------------------------
-  | Variables for configuring Project Nomad's external API URL
-  |----------------------------------------------------------
-  */
-  NOMAD_API_URL: Env.schema.string.optional(),
-
-  /*
-  |----------------------------------------------------------
   | Upstream hosted-content key (legacy)
   |----------------------------------------------------------
   | Bearer key upstream official builds use for Crosstalk-hosted gated

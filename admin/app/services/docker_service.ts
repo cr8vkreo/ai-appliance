@@ -1,4 +1,5 @@
 import Service from '#models/service'
+import { GITHUB_RAW_BASE } from '../../constants/distribution.js'
 import Docker from 'dockerode'
 import logger from '@adonisjs/core/services/logger'
 import { inject } from '@adonisjs/core'
@@ -8,12 +9,12 @@ import { pickAmdHsaOverride } from '../utils/amd_hsa_override.js'
 import { join } from 'path'
 import os from 'node:os'
 import env from '#start/env'
-import { ZIM_STORAGE_PATH } from '../utils/fs.js'
+import { ensureDirectoryExists, getFileStatsIfExists, ZIM_STORAGE_PATH } from '../utils/fs.js'
 import { KiwixLibraryService } from './kiwix_library_service.js'
 import { SERVICE_NAMES } from '../../constants/service_names.js'
 import { exec } from 'child_process'
 import { promisify } from 'util'
-import { readFile } from 'node:fs/promises'
+import { copyFile, readFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import KVStore from '#models/kv_store'
 import { BROADCAST_CHANNELS } from '../../constants/broadcast.js'
@@ -1007,42 +1008,55 @@ export class DockerService {
   private async _runPreinstallActions__KiwixServe(): Promise<void> {
     /**
      * At least one .zim file must be available before we can start the kiwix container.
-     * We'll download the lightweight mini Wikipedia Top 100 zim file for this purpose.
+     * The lightweight mini Wikipedia Top 100 ZIM serves this purpose.
      **/
-    const WIKIPEDIA_ZIM_URL =
-      'https://github.com/Crosstalk-Solutions/project-nomad/raw/refs/heads/main/install/wikipedia_en_100_mini_2026-01.zim'
     const filename = 'wikipedia_en_100_mini_2026-01.zim'
     const filepath = join(process.cwd(), ZIM_STORAGE_PATH, filename)
-    logger.info(`[DockerService] Kiwix Serve pre-install: Downloading ZIM file to ${filepath}`)
+    // The starter ZIM ships inside the image (Dockerfile copies it to /app/starter);
+    // in development it is read from the repository's install folder. Downloading
+    // is the last resort, from this project's own repository.
+    const bundledCandidates = [
+      join(process.cwd(), 'starter', filename),
+      join(process.cwd(), '..', 'install', filename),
+    ]
+    const WIKIPEDIA_ZIM_URL = `${GITHUB_RAW_BASE}/install/${filename}`
+    logger.info(`[DockerService] Kiwix Serve pre-install: preparing starter ZIM at ${filepath}`)
 
     this._broadcast(
       SERVICE_NAMES.KIWIX,
       'preinstall',
       `Running pre-install actions for Kiwix Serve...`
     )
-    this._broadcast(
-      SERVICE_NAMES.KIWIX,
-      'preinstall',
-      `Downloading Wikipedia ZIM file from ${WIKIPEDIA_ZIM_URL}. This may take some time...`
-    )
 
     try {
-      await doResumableDownloadWithRetry({
-        url: WIKIPEDIA_ZIM_URL,
-        filepath,
-        timeout: 60000,
-        allowedMimeTypes: [
-          'application/x-zim',
-          'application/x-openzim',
-          'application/octet-stream',
-        ],
-      })
-
-      this._broadcast(
-        SERVICE_NAMES.KIWIX,
-        'preinstall',
-        `Downloaded Wikipedia ZIM file to ${filepath}`
-      )
+      const bundled = await (async () => {
+        for (const candidate of bundledCandidates) {
+          if (await getFileStatsIfExists(candidate)) return candidate
+        }
+        return null
+      })()
+      await ensureDirectoryExists(join(process.cwd(), ZIM_STORAGE_PATH))
+      if (bundled) {
+        await copyFile(bundled, filepath)
+        this._broadcast(SERVICE_NAMES.KIWIX, 'preinstall', 'Added the starter Wikipedia library.')
+      } else {
+        this._broadcast(
+          SERVICE_NAMES.KIWIX,
+          'preinstall',
+          `Downloading the starter Wikipedia library from ${WIKIPEDIA_ZIM_URL}...`
+        )
+        await doResumableDownloadWithRetry({
+          url: WIKIPEDIA_ZIM_URL,
+          filepath,
+          timeout: 60000,
+          allowedMimeTypes: [
+            'application/x-zim',
+            'application/x-openzim',
+            'application/octet-stream',
+          ],
+        })
+        this._broadcast(SERVICE_NAMES.KIWIX, 'preinstall', `Downloaded the starter library to ${filepath}`)
+      }
 
       // Generate the initial kiwix library XML before the container is created
       const kiwixLibraryService = new KiwixLibraryService()
@@ -1052,7 +1066,7 @@ export class DockerService {
       this._broadcast(
         SERVICE_NAMES.KIWIX,
         'preinstall-error',
-        `Failed to download Wikipedia ZIM file: ${error.message}`
+        `Failed to prepare the starter Wikipedia library: ${error.message}`
       )
       throw new Error(`Pre-install action failed: ${error.message}`)
     }

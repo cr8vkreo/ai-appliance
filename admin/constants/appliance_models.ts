@@ -16,6 +16,17 @@ export type ApplianceModel = {
   speed: 'Fastest' | 'Fast' | 'Moderate'
   quality: 'Good' | 'Better' | 'Best'
   description: string
+  /** Longest conversation plus documents the model can take in at once. */
+  context: string
+  input: 'Text' | 'Text, Image'
+}
+
+/** Shown as the family description in Settings → AI Assistant. */
+export const APPLIANCE_MODEL_FAMILIES: Record<string, string> = {
+  'llama3.2': "Meta's small Llama models: quick answers on modest hardware.",
+  'qwen2.5': "Alibaba's Qwen models: strong with documents, data and many languages.",
+  'llama3.1': "Meta's Llama 3.1: a well-rounded general assistant.",
+  'gemma3': "Google's Gemma 3: careful, detailed answers; can also read pictures.",
 }
 
 export const APPLIANCE_MODELS: ApplianceModel[] = [
@@ -29,6 +40,8 @@ export const APPLIANCE_MODELS: ApplianceModel[] = [
     speed: 'Fastest',
     quality: 'Good',
     description: 'Small and quick. Good for everyday questions, short drafts and summaries.',
+    context: '128K',
+    input: 'Text',
   },
   {
     model: 'qwen2.5:7b',
@@ -40,6 +53,8 @@ export const APPLIANCE_MODELS: ApplianceModel[] = [
     speed: 'Fast',
     quality: 'Better',
     description: 'Strong at answering from documents and at languages other than English.',
+    context: '32K',
+    input: 'Text',
   },
   {
     model: 'llama3.1:8b',
@@ -51,6 +66,8 @@ export const APPLIANCE_MODELS: ApplianceModel[] = [
     speed: 'Fast',
     quality: 'Better',
     description: 'Well-rounded for writing, explaining and general business questions.',
+    context: '128K',
+    input: 'Text',
   },
   {
     model: 'gemma3:12b',
@@ -62,6 +79,8 @@ export const APPLIANCE_MODELS: ApplianceModel[] = [
     speed: 'Moderate',
     quality: 'Best',
     description: 'More careful, detailed answers. Best with a graphics card.',
+    context: '128K',
+    input: 'Text, Image',
   },
   {
     model: 'qwen2.5:14b',
@@ -73,5 +92,7 @@ export const APPLIANCE_MODELS: ApplianceModel[] = [
     speed: 'Moderate',
     quality: 'Best',
     description: 'The most capable option here for long documents. Needs a graphics card.',
+    context: '32K',
+    input: 'Text',
   },
 ]
