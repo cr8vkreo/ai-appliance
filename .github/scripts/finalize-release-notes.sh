@@ -100,12 +100,15 @@ if [[ -n "$LAST_TAG" ]]; then
     --grep="\[skip ci\]" --invert-grep \
     || echo "")
 else
-  echo "No previous tag found, fetching all commits..."
-  COMMIT_LIST=$(git log \
-    --no-merges \
-    --pretty=format:"- %s ([%h](https://github.com/${GITHUB_REPOSITORY}/commit/%H))" \
-    --grep="\[skip ci\]" --invert-grep \
-    || echo "")
+  # First release of this repository: the history goes back through the
+  # whole upstream project, far too long for a release body. Skip the list.
+  echo "No previous tag found; leaving out the commit list."
+fi
+
+# GitHub rejects release bodies over 125,000 characters; keep the list short.
+if [[ -n "$COMMIT_LIST" ]] && [[ $(echo "$COMMIT_LIST" | wc -l) -gt 50 ]]; then
+  COMMIT_LIST="$(echo "$COMMIT_LIST" | head -n 50)
+- ...and more; see the repository history for the full list."
 fi
 
 # Write the extracted section content (for GitHub release body / future email)
