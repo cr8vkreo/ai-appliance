@@ -1,20 +1,12 @@
+// Markdown places an image inside a paragraph, so this renders spans styled as
+// blocks: a <figure>/<div> there is invalid HTML and breaks React hydration.
 export function Image({ src, alt, title }: { src: string; alt?: string; title?: string }) {
   return (
-    <figure className="my-8">
-      <div className="overflow-hidden rounded-lg border border-desert-tan-lighter shadow-md">
-        <img
-          src={src}
-          alt={alt || ''}
-          title={title}
-          className="w-full h-auto"
-          loading="lazy"
-        />
-      </div>
-      {alt && (
-        <figcaption className="mt-3 text-center text-sm text-desert-stone italic">
-          {alt}
-        </figcaption>
-      )}
-    </figure>
+    <span className="my-8 block">
+      <span className="block overflow-hidden rounded-lg border border-border-subtle shadow-md">
+        <img src={src} alt={alt || ''} title={title} className="h-auto w-full" loading="lazy" />
+      </span>
+      {alt && <span className="mt-3 block text-center text-sm italic text-text-muted">{alt}</span>}
+    </span>
   )
 }

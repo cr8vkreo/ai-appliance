@@ -13,12 +13,13 @@ export class DocsService {
     'home': 1,
     'getting-started': 2,
     'use-cases': 3,
-    'supply-depot-apps': 4,
-    'community-add-ons': 5,
+    'tutorial-center': 4,
+    'supply-depot-apps': 5,
     'updates': 6,
     'faq': 7,
     'about': 8,
-    'release-notes': 9,
+    'api-reference': 9,
+    'release-notes': 10,
   }
 
   async getDocs() {
@@ -93,7 +94,7 @@ export class DocsService {
 
   private static readonly TITLE_OVERRIDES: Record<string, string> = {
     'faq': 'FAQ',
-    'community-add-ons': 'Community Add-Ons',
+    'tutorial-center': 'Adding Tutorials',
     // File keeps its old name because in-app links point at /docs/supply-depot-apps#<app>.
     'supply-depot-apps': 'Optional Apps',
   }

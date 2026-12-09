@@ -1,16 +1,16 @@
-# About Project NOMAD
+# About
 
-Project NOMAD ("NOMAD" for short) is a project started in 2025 by Chris Sherwood of [Crosstalk Solutions, LLC](https://crosstalksolutions.com). The goal of the project is not to create just another utility for storing offline resources, but rather to allow users to run their own ultimate "survival computer". The name started as a backronym, Node for Offline Maps, Archives, and Data, but these days we just call it NOMAD.
+The AI Appliance is a private, offline AI workspace for businesses. It brings together a local AI assistant, a searchable knowledge base built from your own documents, a tutorial center for training material and an offline reference library, all running on hardware you control.
 
-While many similar offline survival computers are designed to be run on bare-minimum, lightweight hardware, Project NOMAD is quite the opposite. To install and run the available AI tools, we highly encourage the use of a beefy, GPU-backed device to make the most of your install. See the [Hardware Guide](https://www.projectnomad.us/hardware) for detailed build recommendations at three price points.
+Nothing you type, upload or ask is sent to an outside service. The AI models run on the appliance itself.
 
-Since its initial release, NOMAD has grown to include built-in AI chat with a Knowledge Base for document-aware responses, curated content collections with tiered options, and an Easy Setup Wizard to get new users up and running quickly.
+## Built on open source
 
-Project NOMAD is open source, released under the [Apache License 2.0](https://github.com/Crosstalk-Solutions/project-nomad/blob/main/LICENSE).
+The AI Appliance is based on [Project NOMAD](https://github.com/Crosstalk-Solutions/project-nomad) by Crosstalk Solutions, LLC, released under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). It also relies on these open-source projects, among others:
 
-## Links
+- **[Ollama](https://ollama.com)**: runs the AI models
+- **[Qdrant](https://qdrant.tech)**: the search index behind the knowledge base
+- **[Kiwix](https://kiwix.org)**: the Offline Library reader
+- **[Tesseract](https://github.com/tesseract-ocr/tesseract)**: text recognition for scanned documents
 
-- **Website:** [www.projectnomad.us](https://www.projectnomad.us)
-- **Hardware Guide:** [www.projectnomad.us/hardware](https://www.projectnomad.us/hardware)
-- **Discord:** [Join the Community](https://discord.com/invite/crosstalksolutions)
-- **GitHub:** [Crosstalk-Solutions/project-nomad](https://github.com/Crosstalk-Solutions/project-nomad)
+Full license details are in **[Settings → Legal Notices](/settings/legal)**.

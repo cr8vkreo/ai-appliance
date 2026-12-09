@@ -70,6 +70,11 @@ export default function Home(props: { system: { services: ServiceSlim[] } }) {
     queryKey: ['docs'],
     queryFn: async () => (await api.listDocs()) ?? [],
   })
+  const { data: tutorials = [], isLoading: tutorialsLoading } = useQuery({
+    queryKey: ['tutorials'],
+    queryFn: async () => (await api.listTutorials()) ?? [],
+    refetchOnWindowFocus: false,
+  })
   const { data: systemInfo } = useSystemInfo({ enabled: true })
 
   const processingPaths = useMemo(
@@ -176,7 +181,7 @@ export default function Home(props: { system: { services: ServiceSlim[] } }) {
             files={zimFiles}
             loading={zimLoading}
           />
-          <TutorialsTile docs={docs} loading={docsLoading} />
+          <TutorialsTile docs={docs} tutorials={tutorials} loading={docsLoading || tutorialsLoading} />
         </div>
 
         <ShortcutsSection tiles={linkTiles} />

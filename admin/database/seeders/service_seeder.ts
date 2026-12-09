@@ -185,6 +185,7 @@ export default class ServiceSeeder extends BaseSeeder {
             `${ServiceSeeder.NOMAD_STORAGE_ABS_PATH}/filebrowser/db:/db`,
             `${ServiceSeeder.NOMAD_STORAGE_ABS_PATH}/kb_uploads:/srv/kb_uploads`,
             `${ServiceSeeder.NOMAD_STORAGE_ABS_PATH}/zim:/srv/zim`,
+            `${ServiceSeeder.NOMAD_STORAGE_ABS_PATH}/tutorials:/srv/tutorials`,
           ],
         },
         ExposedPorts: { '80/tcp': {} },

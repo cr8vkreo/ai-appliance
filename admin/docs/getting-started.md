@@ -1,227 +1,74 @@
-# Getting Started with NOMAD
+# Getting Started
 
-This guide will help you get the most out of your NOMAD server.
+This guide covers the first steps with your AI Appliance: what it needs, how to set it up, and how each part works.
 
 ---
 
-## System Requirements
+## What the appliance needs
 
-If you already have NOMAD running, you can skip this section. It is here for when you are planning a second server, moving to different hardware, or helping someone else get set up.
-
-### Operating System
-
-NOMAD runs on Debian-based Linux.
-
-| Support level | Operating system |
-|---|---|
-| **Recommended** | Ubuntu 26.04 LTS |
-| **Also supported** | Ubuntu 24.04 LTS, Debian 12 |
-| **Community-supported** | Windows via WSL2, other Debian derivatives |
-
-Ubuntu 26.04 LTS is the version we test on and the one we recommend for new installs. If you are already running 24.04 LTS or Debian 12, there is no need to reinstall, both are still supported.
-
-Ubuntu Desktop is the friendlier choice if you are coming from Windows or macOS. Ubuntu Server works just as well if you are comfortable at the terminal, and NOMAD does not need a desktop environment either way since everything is accessed through a browser.
-
-macOS and non-Debian distributions like Fedora or Arch are not officially supported.
+### Operating system
+The appliance runs on **Ubuntu Linux** (Ubuntu 24.04 LTS or newer is recommended; Debian 12 also works). It does not need a desktop: Ubuntu Server is fine. Everything else is installed for you as Docker containers.
 
 ### Hardware
+The AI is what needs the most from the machine.
 
-NOMAD itself is lightweight. What drives your requirements is the content and tools you choose to install, and whether you want to run AI locally.
-
-**Minimum, without local AI:**
-
-- 2 GHz dual-core processor
-- 4 GB RAM
-- 5 GB free disk space, plus room for whatever content you download
-
-**Recommended, with local AI:**
-
-- AMD Ryzen 7 or Intel Core i7 or better
-- 32 GB RAM
-- NVIDIA RTX 3060 or AMD equivalent, more VRAM lets you run larger models
-- 250 GB or more of free disk space, preferably an SSD
-
-A stable internet connection is required during installation only. After that, NOMAD is designed to run fully offline.
-
-### A note on GPU drivers
-
-The installer sets up Docker and the NVIDIA Container Toolkit for you, but it does **not** install the GPU driver itself. You need that on the host beforehand.
-
-On Ubuntu, the easiest way is to check **"Install third-party drivers for graphics and Wi-Fi hardware"** during setup. If you skipped that, or you added the GPU later, install the driver first and then use **Force Reinstall** on the AI Assistant in the [Apps page](/supply-depot) to pick it up.
-
-Without a GPU, the AI Assistant still works. It just runs on the CPU, which is considerably slower.
+- **Memory:** without the AI the whole system uses under 1 GB. The AI adds roughly the size of the model you choose (about 5 GB for a typical 8-billion-parameter model). **16 GB is comfortable; 32 GB if you want larger models.**
+- **Storage:** about 25 GB for the system plus a general-purpose AI model. Offline libraries add more (full Wikipedia is about 95 GB). An SSD is strongly recommended.
+- **Graphics card:** optional, but an NVIDIA or AMD graphics card makes answers **10 to 20 times faster**. With a dedicated card the model loads into the card's own memory, so that memory decides which models you can run. Without one, the AI uses the processor and system memory.
 
 ---
 
-## Easy Setup Wizard
+## First-time setup
 
-If this is your first time using NOMAD, the Easy Setup wizard will help you get everything configured.
+The first time you open the appliance, a short setup asks you to:
 
-**[Launch Easy Setup →](/easy-setup)**
+1. **Choose an AI model.** The appliance suggests one that suits your hardware. You can add or change models later in **[Settings → AI Assistant](/settings/models)**.
+2. **Add documents** (optional). Anything you add now is ready for the AI to use.
+3. **Pick offline library content** (optional), such as Wikipedia.
 
-![Easy Setup Wizard — Step 1: Choose your capabilities](/docs/easy-setup-step1.webp)
-
-The wizard walks you through three simple steps:
-1. **Capabilities** — Choose what to enable: Information Library, AI Assistant, Education Platform, Data Tools, and Notes
-2. **Content** — Choose curated content collections with Essential, Standard, or Comprehensive tiers
-
-![Content tiers — Essential, Standard, and Comprehensive](/docs/easy-setup-tiers.webp)
-3. **Review** — Confirm your selections and start downloading
-
-Depending on what you selected, downloads may take a while. You can monitor progress in the Settings area, continue using features that are already installed, or leave your server running overnight for large downloads.
+Downloads need an internet connection. Once they finish, everything works offline. You can run the setup again at any time from **[/easy-setup](/easy-setup)**.
 
 ---
 
-## Understanding Your Tools
+## The main areas
 
-### Information Library — Offline Knowledge (Kiwix)
+### Dashboard
+The **[Dashboard](/home)** has an "Ask the AI Assistant" box plus tiles for your knowledge base, recent documents, the offline library, tutorials and system health.
 
-The Information Library stores compressed versions of websites and references that work without internet.
+### AI Assistant
+The **[AI Assistant](/chat)** is a private chat with the AI running on this device.
 
-**What's included:**
-- Full Wikipedia (millions of articles)
-- Medical references and first aid guides
-- How-to guides and survival information
-- Classic books from Project Gutenberg
+- Type a question and press Enter.
+- Conversations are saved on the device and listed on the left.
+- When the **knowledge base** is switched on, the AI looks through your documents and offline library first and lists the sources it used below its answer.
+- Switch the knowledge base off for general questions; answers come back faster.
 
-**How to use it:**
-1. Click **Information Library** from the Command Center home screen or the [Apps page](/supply-depot)
-2. Choose a collection (like Wikipedia)
-3. Search or browse just like the regular website
+### Knowledge Base
+The **[Knowledge Base](/knowledge-base)** is where you add documents for the AI to use.
 
----
+- Supported files: **PDF, Word (.docx), text, Markdown, RTF, EPUB and pictures** (PNG, JPEG and others).
+- Scanned PDFs and photos of documents are read with text recognition (OCR).
+- Each file is processed in the background. Large files can take several minutes, longer without a graphics card.
+- Group documents into **collections** to keep departments or projects apart.
 
-### AI Assistant — Built-in Chat
+### Documents
+**[Documents](/documents)** lists every file you've added, with its processing status, and lets you search and download them.
 
-![AI Chat interface](/docs/ai-chat.webp)
+### Tutorial Center
+The **[Tutorial Center](/tutorials)** stores training material: Markdown guides, PDFs, videos and pictures, grouped by category. See **[Adding tutorials](/docs/tutorial-center)**.
 
-NOMAD includes a built-in AI chat interface powered by Ollama. It runs entirely on your server — no internet needed, no data sent anywhere.
+### Offline Library
+The **[Offline Library](/library)** holds reference collections in the ZIM format (Wikipedia, Stack Exchange, technical manuals and more). Add content from **[Settings → Content Explorer](/settings/zim/remote-explorer)** or upload your own ZIM files in **[Settings → Content Manager](/settings/zim)**.
 
-**What can it do:**
-- Answer questions on any topic
-- Explain complex concepts simply
-- Help with writing and editing
-- Reference your uploaded documents via the Knowledge Base
-- Brainstorm ideas and assist with problem-solving
+When a library is added, you decide whether the AI should index it too: indexing makes it searchable by the AI but takes time (hours for very large libraries on a machine without a graphics card).
 
-**How to use it:**
-1. Click **AI Chat** from the Command Center or go to [Chat](/chat)
-2. Type your question or request
-3. The AI responds in conversational style
-
-**Tip:** Be specific in your questions. Instead of "tell me about plants," try "what vegetables grow well in shade?"
-
-**Note:** The AI Assistant must be installed first. Enable it during Easy Setup or install it from the [Apps page](/supply-depot).
-
-**GPU Acceleration:** If your server has an NVIDIA GPU, NOMAD's installer sets up GPU support for you (it installs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and configures Docker automatically). You only need the NVIDIA driver present on the host, which on Ubuntu you get by enabling "Install third-party drivers" during setup. With a GPU, AI responses are dramatically faster (10-20x improvement). If you add a GPU later, go to the [Apps page](/supply-depot) and **Force Reinstall** the AI Assistant to enable it.
+### Settings
+**[Settings](/settings/system)** holds everything technical: AI models, optional apps, offline library content, storage, updates, and (under **Advanced**) logs and the API reference.
 
 ---
 
-### Knowledge Base — Document-Aware AI
+## Good habits
 
-![Knowledge Base upload interface](/docs/knowledge-base.webp)
-
-The Knowledge Base lets you upload documents so the AI can reference them when answering your questions. It uses semantic search (RAG via Qdrant) to find relevant information from your uploaded files.
-
-**Supported file types:**
-- PDFs, text files, and other document formats
-- NOMAD documentation is automatically loaded when the AI Assistant is installed
-
-**How to use it:**
-1. Go to **[Knowledge Base →](/knowledge-base)**
-2. Upload your documents (PDFs, text files, etc.)
-3. Documents are processed and indexed automatically
-4. Ask questions in AI Chat — the AI will reference your uploaded documents when relevant
-5. Remove documents you no longer need — they'll be deleted from the index and local storage
-
-**Use cases:**
-- Upload emergency plans for quick reference during a crisis
-- Load technical manuals and SOPs for offline work sites
-- Add curriculum guides for homeschooling
-- Store research papers for academic work
-
----
-
-## Managing Your Server
-
-### Adding More Content
-
-As your needs change, you can add more content anytime:
-
-- **More apps:** Settings → Apps
-- **More references:** Settings → Content Explorer or Content Manager
-
-### Wikipedia Selector
-
-![Content Explorer — browse and download Wikipedia packages and curated collections](/docs/content-explorer.webp)
-
-NOMAD includes a dedicated Wikipedia content management tool for browsing and downloading Wikipedia packages.
-
-**How to use it:**
-1. Go to **[Content Explorer →](/settings/zim/remote-explorer)**
-2. Browse available Wikipedia packages by language and size
-3. Select and download the packages you want
-
-**Note:** Selecting a different Wikipedia package replaces the previously downloaded version. Only one Wikipedia selection is active at a time.
-
-### Keeping Things Updated
-
-While you have internet, periodically check for updates:
-
-1. Go to **Settings → Check for Updates**
-2. If updates are available, click to install
-3. Wait for the update to complete (your server will restart)
-
-Content updates (Wikipedia, maps, etc.) can be managed separately from software updates.
-
-**Automatic updates:** NOMAD can also keep itself current without you having to check. Software, installed apps, and content can each be set to update automatically on an opt-in basis, with safety checks and a time window you control. See the **[Updates guide](/docs/updates)** for the full picture.
-
-**Early Access Channel:** Want the latest features before they hit stable? Enable the Early Access Channel from the Check for Updates page to receive release candidate builds. You can switch back to stable anytime.
-
-### Monitoring System Health
-
-Check on your server anytime:
-
-1. Go to **Settings → System**
-2. View CPU, memory, and storage usage
-3. Check system uptime and status
-
----
-
-## Tips for Best Results
-
-### Before Going Offline
-
-- **Update everything** — Run software and content updates
-- **Download what you need** — Maps, references, educational content
-- **Test it** — Make sure features work while you still have internet to troubleshoot
-
-### Storage Management
-
-Your server has limited storage. Prioritize:
-- Content you'll actually use
-- Critical references (medical, survival)
-- Maps for your region
-- Educational content matching your needs
-
-Check storage usage in **Settings → System**.
-
-### Getting Help
-
-- **In-app docs:** You're reading them now
-- **AI assistant:** Ask a question in [AI Chat](/chat)
-- **Release notes:** See what's new in each version
-
----
-
-## Next Steps
-
-You're ready to use NOMAD Here are some things to try:
-
-1. **Look something up** — Search for a topic in the Information Library
-2. **Learn something** — Start a Khan Academy course in the Education Platform
-3. **Ask a question** — Chat with the AI in [AI Chat](/chat)
-4. **Explore maps** — Find your neighborhood in the Maps viewer
-5. **Upload a document** — Add a PDF to the [Knowledge Base](/knowledge-base) and ask the AI about it
-
-Enjoy your offline knowledge server!
+- **Download while you're online.** Models, library content and updates need the internet; everything else doesn't.
+- **Watch storage.** The dashboard's System health tile shows free space. Remove library content you no longer need from the Content Manager.
+- **Ask the AI about the appliance.** These guides are part of its knowledge base, so it can answer "how do I…" questions about the appliance itself.

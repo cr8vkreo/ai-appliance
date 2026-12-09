@@ -1,306 +1,117 @@
 # Frequently Asked Questions
 
-## General Questions
+## General
 
-### What is NOMAD?
-NOMAD is a personal server that gives you access to knowledge, education, and AI assistance without requiring an internet connection. It runs on your own hardware, keeping your data private and accessible anytime.
+### What is the AI Appliance?
+A private AI workspace that runs on your own hardware. It combines an AI assistant, a knowledge base built from your documents, a tutorial center and an offline reference library. See **[About](/docs/about)**.
 
-### Do I need internet to use NOMAD?
-No — that's the whole point. Once your content is downloaded, everything works offline. You only need internet to:
-- Download new content
-- Update the software
-- Sync the latest versions of Wikipedia, maps, etc.
+### Does it need the internet?
+No. Once models and content are downloaded, everything works offline. You only need a connection to:
+- download AI models and Offline Library content
+- install updates
 
-### What operating system does NOMAD need?
-Debian-based Linux. **Ubuntu 26.04 LTS is what we recommend and test on** for new installs.
+### Who can use it?
+Anyone on the same network can open the appliance in a web browser at its address (for example `http://192.168.1.50:8080`). Keep it on a trusted network, and put optional apps that hold files (such as File Browser) behind their own passwords.
 
-Ubuntu 24.04 LTS and Debian 12 are also supported, so there is no need to reinstall if you are already on one of those. Windows users can follow the [WSL2 guide](https://www.projectnomad.us/install/wsl2), which is community-supported.
+### What hardware does it need?
+- Ubuntu 24.04 LTS or newer (Debian 12 also works)
+- 16 GB of memory is comfortable; 32 GB for larger AI models
+- An SSD with at least 500 GB if you plan to add large libraries
+- Optional: an NVIDIA or AMD graphics card for much faster answers
 
-macOS and non-Debian distributions like Fedora or Arch are not officially supported. NOMAD does not need a desktop environment, so Ubuntu Server is a fine choice if you are comfortable at the terminal.
+### How much memory does it use?
+Without the AI, the whole system uses **under 1 GB**. The AI engine idles at about 1.2 GB, and a model needs roughly its download size while it answers (about 5 GB for a typical 8-billion-parameter model). With a dedicated graphics card the model uses the card's memory instead of system memory.
 
-For a full walkthrough including the Ubuntu install itself, see the [Installation Guide](https://www.projectnomad.us/install).
-
-### What hardware do I need?
-NOMAD is designed for capable hardware, especially if you want to use the AI features. Recommended:
-- Modern multi-core CPU (AMD Ryzen 7 with Radeon graphics is the community sweet spot)
-- 16GB+ RAM (32GB+ for best AI performance)
-- SSD storage (size depends on content — 500GB minimum, 1TB+ recommended)
-- NVIDIA or AMD GPU recommended for faster AI responses
-
-**For detailed build recommendations at three price points ($150–$1,000+), see the [Hardware Guide](https://www.projectnomad.us/hardware).**
-
-### How much RAM do I need?
-
-**Without the AI Assistant, the whole stack sits under 1GB.** Measured on a running
-install: the Command Center 241MB, MySQL 444MB, Redis 9MB, Kiwix 101MB, and the
-knowledge base index 155MB. That is why 4GB is a real minimum rather than a
-defensive one.
-
-**The AI is the variable, and it is the model rather than NOMAD.** Ollama idles at
-roughly 1.2GB, and a model needs about its download size resident while it answers,
-so an 8B model at ~4.6GB wants about that much on top. **8GB is workable for a small model, 16GB is comfortable, and 32GB is the recommendation if you want to run larger ones.**
-
-Where that memory comes from depends on your hardware. With a discrete GPU the model
-loads into VRAM and never touches system RAM, so VRAM is the number that limits which
-models you can run. With an integrated GPU or no GPU at all, it comes out of system
-RAM, which is why a CPU-only box needs more of it.
-
-### How much storage do I need?
-
-**To install NOMAD itself: about 5GB, so leave 10GB free.** That covers the
-Command Center and its database, before any content. Adding the AI Assistant
-brings the total to roughly 25GB, because Ollama and a general-purpose model are
-both large.
-
-After that it depends entirely on what you download:
-- Full Wikipedia: ~95GB
-- Khan Academy courses: ~50GB
-- Medical references: ~500MB
-- US state maps: ~2-3GB each
-- AI models: 10-40GB depending on model
-
-Start with essentials and add more as needed.
+### How much storage does it need?
+About **10 GB free** for the system itself, and about **25 GB** once the AI and a general-purpose model are added. After that it depends on content: full Wikipedia is about 95 GB, and AI models are 2 to 40 GB each.
 
 ---
 
-## Content Questions
+## AI Assistant and Knowledge Base
 
-### How do I add more Wikipedia content?
-1. Go to **Settings** (hamburger menu → Settings)
-2. Click **Content Explorer**
-3. Browse available Wikipedia packages
-4. Click Download on items you want
+### How do I ask the AI about my own documents?
+Add them on the **[Knowledge Base](/knowledge-base)** page and make sure **Use my knowledge base** is switched on (on the dashboard or in the chat). The AI then searches your documents first and lists the sources it used under its answer.
 
-You can also use the **Content Explorer** to browse all available ZIM content beyond Wikipedia.
+### Which files can I add?
+PDF, Word (.docx), text, Markdown, RTF, EPUB and pictures. Scanned documents and photos are read with text recognition. Each upload can be up to 100 MB.
 
-### How current is the content?
-Content is as current as when it was last downloaded. Wikipedia snapshots are typically updated monthly. Check the file names or descriptions for dates.
+### My upload says it's still processing
+Large documents take a while, longer without a graphics card. Check the status on the **[Documents](/documents)** page. If nothing moves for a long time:
+1. Make sure the AI Assistant is running in **[Settings → Apps](/supply-depot)**.
+2. Try a small document to confirm processing works.
+3. Look at **Settings → System** for errors.
 
-### Can I add my own files?
-Yes — with the Knowledge Base. Upload PDFs, text files, and other documents to the [Knowledge Base](/knowledge-base), and the AI can reference them when answering your questions. This uses semantic search to find relevant information from your uploaded files.
+### Why did the AI answer from the wrong document, or make something up?
+Small local models sometimes do. Ask more specifically, name the document or topic, and check the sources listed under the answer. A larger model in **[Settings → AI Assistant](/settings/models)** gives more reliable answers if your hardware can run it.
 
-For Kiwix content, NOMAD uses standard ZIM files.
+### The AI is slow
+- A **graphics card** is the biggest improvement: answers come 10 to 20 times faster.
+- Use a **smaller model** for everyday questions.
+- Switch off the knowledge base for general questions that don't need your documents.
+- Close other heavy programs on the machine and make sure it isn't overheating.
 
-### What are curated collection tiers?
-When selecting content in the Easy Setup wizard or Content Explorer, collections are organized into three tiers:
-- **Essential** — Core content for the category (smallest download)
-- **Standard** — Essential plus additional useful content
-- **Comprehensive** — Everything available for the category (largest download)
+### How do I turn on graphics card acceleration?
+NVIDIA cards are detected automatically once the **NVIDIA Container Toolkit** is installed on the machine ([installation guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)). Then open **[Settings → Apps](/supply-depot)**, find the **AI Assistant**, and choose **Manage › Force Reinstall**. Your downloaded models are kept. Do the same after adding or swapping a card.
 
-This helps you balance content coverage against storage usage.
+### I see a "GPU passthrough not working" warning
+A graphics card was found on the machine but the AI can't use it. Click **Fix: Reinstall AI Assistant** in the warning. Your models are kept.
+
+### The AI Assistant page says the AI isn't installed
+Install the **AI Assistant** from **[Settings → Apps](/supply-depot)** and wait for it to finish.
 
 ---
 
-## AI Questions
+## Tutorials and the Offline Library
 
-### How do I use the AI chat?
-1. Go to [AI Chat](/chat) from the Command Center
-2. Type your question or request
-3. The AI responds in conversational style
+### How do I add tutorials?
+Open the **[Tutorial Center](/tutorials)** and click **Add tutorials**. See **[Adding tutorials](/docs/tutorial-center)** for file types, ordering and writing guides.
 
-The AI must be installed first — enable it during Easy Setup or install it from the [Apps page](/supply-depot) page.
+### How do I add more library content?
+Browse **[Settings → Content Explorer](/settings/zim/remote-explorer)** and download what you need, or upload your own ZIM files in **[Settings → Content Manager](/settings/zim)**.
 
-### How do I upload documents to the Knowledge Base?
-1. Go to **[Knowledge Base →](/knowledge-base)**
-2. Upload your documents (PDFs, text files, etc.)
-3. Documents are processed and indexed automatically
-4. Ask questions in AI Chat — the AI will reference your uploaded documents when relevant
+### Error: "Failed to load the XML library file"
+The Offline Library server started before its index was ready. In **[Settings → Apps](/supply-depot)**, stop **Kiwix**, wait 15 seconds and start it again. If the error stays, use **Manage › Force Reinstall**.
 
-You can also remove documents from the Knowledge Base when they're no longer needed.
-
-NOMAD documentation is automatically added to the Knowledge Base when the AI Assistant is installed.
-
-### What is the Early Access Channel?
-The Early Access Channel lets you opt in to receive release candidate builds with the latest features and improvements before they hit stable releases. You can enable or disable it from **Settings → Check for Updates**. Early access builds may contain bugs — if you prefer stability, stay on the stable channel.
+### A download is stuck or failing
+Check the internet connection and the free disk space (dashboard → System health). Cancel the download and start it again.
 
 ---
 
 ## Troubleshooting
 
-### A feature isn't loading or shows a blank page
-
-**Try these steps:**
-1. Wait 30 seconds — some features take time to start
-2. Refresh the page (Ctrl+R or Cmd+R)
-3. Go back to the Command Center and try again
-4. Check Settings → System to see if the service is running
-5. Try restarting the service (Stop, then Start on the Apps page)
-
-### ERROR: Failed to load the XML library file '/data/kiwix-library.xml'
-
-This usually means the Information Library service started before its Kiwix library index was fully initialized.
-
-Try this recovery flow:
-1. Go to **[Apps page](/supply-depot)**
-2. Stop **Information Library (Kiwix)**
-3. Wait 10-15 seconds, then start it again
-4. If the error persists, run **Force Reinstall** for Information Library from the same page
-
-After restart/reinstall completes, refresh the Information Library page.
-
-### AI responses are slow
-
-Local AI requires significant computing power. To improve speed:
-- **Add a GPU** — An NVIDIA GPU with the NVIDIA Container Toolkit can improve AI speed by 10-20x or more
-- Close other applications on the server
-- Ensure adequate cooling (overheating causes throttling)
-- Consider using a smaller/faster AI model if available
-
-### How do I enable GPU acceleration for AI?
-
-NOMAD automatically detects NVIDIA GPUs when the NVIDIA Container Toolkit is installed on the host system. To set up GPU acceleration:
-
-1. **Install an NVIDIA GPU** in your server (if not already present)
-2. **Install the NVIDIA Container Toolkit** on the host — follow the [official installation guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
-3. **Reinstall the AI Assistant** — Go to [Apps page](/supply-depot), find AI Assistant, and click **Force Reinstall**
-
-NOMAD will detect the GPU during installation and configure the AI to use it automatically. You'll see "NVIDIA container runtime detected" in the installation progress.
-
-**Tip:** GPU-accelerated systems typically see 100+ tokens per second vs 10-15 on CPU only.
-
-### I added/changed my GPU but AI is still slow
-
-When you add or swap a GPU, NOMAD needs to reconfigure the AI container to use it:
-
-1. Make sure the **NVIDIA Container Toolkit** is installed on the host
-2. Go to **[Apps page](/supply-depot)**
-3. Find the **AI Assistant** and click **Force Reinstall**
-
-Force Reinstall recreates the AI container with GPU support enabled. Without this step, the AI continues to run on CPU only.
-
-### I see a "GPU passthrough not working" warning
-
-NOMAD checks whether your GPU is actually accessible inside the AI container. If a GPU is detected on the host but isn't working inside the container, you'll see a warning banner on the System Information and AI Settings pages. Click the **"Fix: Reinstall AI Assistant"** button to recreate the container with proper GPU access. This preserves your downloaded AI models.
-
-### AI Chat not available
-
-The AI Chat page requires the AI Assistant to be installed first:
-1. Go to **[Apps page](/supply-depot)**
-2. Install the **AI Assistant**
-3. Wait for the installation to complete
-4. The AI Chat will then be accessible from the home screen or [Chat](/chat)
-
-### Knowledge Base upload stuck
-
-If a document upload appears stuck in the Knowledge Base:
-1. Check that the AI Assistant is running in **Settings → Apps**
-2. Large documents take time to process — wait a few minutes
-3. Try uploading a smaller document to verify the system is working
-4. Check **Settings → System** for any error messages
+### A page is blank or a feature isn't loading
+1. Wait 30 seconds; some services take time to start.
+2. Refresh the page.
+3. Check **Settings → System** to see whether the service is running.
+4. Restart the service from **[Settings → Apps](/supply-depot)**.
 
 ### "Service unavailable" or connection errors
+The service may still be starting. Wait a minute or two. If it continues, restart it from **Settings → Apps** and try again after 30 seconds.
 
-The service might still be starting up. Wait 1-2 minutes and try again.
+### The appliance won't open at all
+1. Check that the machine is switched on and connected to the network.
+2. Open it by IP address instead of a name.
+3. If you have access to the machine's console, restart the services:
 
-If the problem persists:
-1. Go to **Settings → Apps**
-2. Find the problematic service
-3. Click **Restart**
-4. Wait 30 seconds, then try again
-
-### Downloads are stuck or failing
-
-1. Check your internet connection
-2. Go to **Settings** and check available storage
-3. If storage is full, delete unused content
-4. Cancel the stuck download and try again
-
-### The server won't start
-
-If you can't access the Command Center at all:
-1. Verify the server hardware is powered on
-2. Check network connectivity
-3. Try accessing directly via the server's IP address
-4. Check server logs if you have console access
-
----
-
-## Updates and Maintenance
-
-### How do I update NOMAD?
-1. Go to **Settings → Check for Updates**
-2. If an update is available, click to install
-3. The system will download updates and restart automatically
-4. This typically takes 2-5 minutes
-
-### Should I update regularly?
-Yes, while you have internet access. Updates include:
-- Bug fixes
-- New features
-- Security improvements
-- Performance enhancements
-
-### Can NOMAD update itself automatically?
-Yes. NOMAD can keep its software, its installed apps, and its content current on its own. Automatic updates are **opt-in and off by default** — you turn on what you want from **Settings → Updates** (and, for apps, a per-app toggle on the Apps page). They only run inside a time window you choose, after safety checks, and never apply major version jumps automatically. See the **[Updates guide](/docs/updates)** for a full walkthrough.
-
-### How do I update content (Wikipedia, etc.)?
-Content updates are separate from software updates:
-1. Go to **Settings → Content Manager** or **Content Explorer**
-2. Check for newer versions of your installed content
-3. Download updated versions as needed
-
-You can also turn on **automatic content updates** so installed Wikipedia/ZIM libraries and map regions refresh on their own overnight — see the [Updates guide](/docs/updates).
-
-Tip: New Wikipedia snapshots are released approximately monthly.
-
-### What happens if an update fails?
-The system is designed to recover gracefully. If an update fails:
-1. The previous version should continue working
-2. Try the update again later
-3. Check Settings → System for error messages
-
-### Command-Line Maintenance
-
-For advanced troubleshooting or when you can't access the web interface, NOMAD includes helper scripts in `/opt/project-nomad`:
-
-**Start all services:**
 ```bash
 sudo bash /opt/project-nomad/start_nomad.sh
 ```
 
-**Stop all services:**
+To stop them:
+
 ```bash
 sudo bash /opt/project-nomad/stop_nomad.sh
 ```
 
-**Update Command Center:**
-```bash
-sudo bash /opt/project-nomad/update_nomad.sh
-```
-*Note: This updates the Command Center only, not individual apps. Update apps through the web interface.*
-
-**Uninstall NOMAD:**
-```bash
-curl -fsSL https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/install/uninstall_nomad.sh -o uninstall_nomad.sh
-sudo bash uninstall_nomad.sh
-```
-*Warning: This cannot be undone. All data will be deleted.*
-
 ---
 
-## Privacy and Security
+## Privacy and data
 
 ### Is my data private?
-Yes. NOMAD runs entirely on your hardware. Your searches, AI conversations, and usage data never leave your server.
+Yes. Conversations, documents, tutorials and the search index stay on the appliance's own storage. The AI runs locally and does not send your questions anywhere.
 
-### Can others access my server?
-By default, NOMAD is accessible on your local network. Anyone on the same network can access it. For public networks, consider additional security measures.
+### Where is my data stored?
+In `/opt/project-nomad/storage` on a standard install: `kb_uploads` (knowledge base documents), `tutorials`, `zim` (Offline Library) and the database. Back this folder up regularly.
 
-### Does the AI send data anywhere?
-No. The AI runs completely locally. Your conversations are not sent to any external service. The AI chat is built into the Command Center — there's no separate service to configure.
-
----
-
-## Getting More Help
-
-### The AI can help
-Try asking a question in [AI Chat](/chat). The local AI can answer questions about many topics, including technical troubleshooting. If you've uploaded NOMAD documentation to the Knowledge Base, it can also help with NOMAD-specific questions.
-
-### Check the documentation
-You're in the docs now. Use the menu to find specific topics.
-
-### Join the community
-Get help from other NOMAD users on **[Discord](https://discord.com/invite/crosstalksolutions)**.
-
-### Release Notes
-See what's changed in each version: **[Release Notes](/docs/release-notes)**
+### What happens to my data during an update?
+It is kept. Updates replace the software, not your storage. If an update fails, the previous version keeps running.

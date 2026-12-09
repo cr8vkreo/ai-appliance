@@ -8,6 +8,7 @@
 */
 import ChatsController from '#controllers/chats_controller'
 import DocsController from '#controllers/docs_controller'
+import TutorialsController from '#controllers/tutorials_controller'
 import DownloadsController from '#controllers/downloads_controller'
 import EasySetupController from '#controllers/easy_setup_controller'
 import HomeController from '#controllers/home_controller'
@@ -89,7 +90,9 @@ router.get('/chat', [ChatsController, 'inertia'])
 router.get('/supply-depot', [SupplyDepotController, 'index'])
 router.get('/knowledge-base', [ChatsController, 'knowledgeBase'])
 router.on('/documents').renderInertia('documents')
-router.on('/tutorials').renderInertia('tutorials')
+router.get('/tutorials', [TutorialsController, 'index'])
+router.get('/tutorials/view/*', [TutorialsController, 'view'])
+router.get('/tutorials/files/*', [TutorialsController, 'file'])
 router.on('/library').renderInertia('library')
 
 router.get('/easy-setup', [EasySetupController, 'index'])
@@ -155,6 +158,23 @@ router
     })
   })
   .prefix('/api/docs')
+
+router
+  .group(() => {
+    documented(router.get('/', [TutorialsController, 'list']), {
+      summary: 'List Tutorial Center items',
+      tags: ['tutorials'],
+    })
+    documented(router.post('/upload', [TutorialsController, 'upload']), {
+      summary: 'Upload tutorials (streamed; ?category=<folder>)',
+      tags: ['tutorials'],
+    })
+    documented(router.delete('/', [TutorialsController, 'destroy']), {
+      summary: 'Delete a tutorial file (body: { path })',
+      tags: ['tutorials'],
+    })
+  })
+  .prefix('/api/tutorials')
 
 router
   .group(() => {

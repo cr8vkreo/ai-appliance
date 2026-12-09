@@ -5,7 +5,7 @@ set -e
 echo "Starting entrypoint script..."
 
 # Ensure required storage directories exist (volume may be freshly mounted)
-mkdir -p /app/storage/logs /app/storage/kb_uploads
+mkdir -p /app/storage/logs /app/storage/kb_uploads /app/storage/tutorials
 
 # Wait for Redis to be reachable before booting anything that opens a BullMQ
 # connection. `depends_on: condition: service_healthy` only gates a clean

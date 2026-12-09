@@ -1,68 +1,37 @@
-# Welcome to Project NOMAD
+# Welcome to your AI Appliance
 
-Your personal offline knowledge server is ready to use.
-
-## What is NOMAD?
-
-**NOMAD** is an offline-first knowledge and education server. It's your personal server for accessing knowledge, education, and AI assistance — even when you have no internet connection.
-
-Think of it as having Wikipedia, Khan Academy, and an AI assistant all in one place, running on hardware you control.
-
-![Command Center Dashboard](/docs/dashboard.webp)
-
-## What Can You Do?
-
-### Browse Offline Knowledge
-Access millions of Wikipedia articles, medical references, how-to guides, and ebooks — all stored locally on your server. No internet required.
-
-*Launch the Information Library from the home screen or the [Apps page](/supply-depot).*
-
-### Chat with AI
-Ask questions, get explanations, brainstorm ideas, or get help with writing. Your local AI assistant works completely offline — and you can upload documents to the Knowledge Base for document-aware responses.
-
-**[Open AI Chat →](/chat)**
-
-### Upload Documents to the Knowledge Base
-Upload PDFs, text files, and other documents for the AI to reference. The Knowledge Base uses semantic search to find relevant information from your uploaded documents when you ask questions.
-
-**[Open Knowledge Base →](/knowledge-base)**
+Your AI Appliance is a private AI workspace that runs entirely on this device. Ask questions, get answers from your own documents, keep training material in one place, and browse offline reference libraries, all without sending anything to the internet.
 
 ---
 
-## Getting Started
+## What you can do
 
-**New to NOMAD?** Use the Easy Setup wizard to configure your server and download content collections.
+### Ask the AI Assistant
+Open the **[AI Assistant](/chat)** and ask in plain language: draft an email, summarize a report, explain a process, or brainstorm ideas. The AI runs on this device, so your questions and answers stay private.
 
-**[Run Easy Setup →](/easy-setup)**
+### Get answers from your own documents
+Add policies, manuals, contracts, price lists or notes to the **[Knowledge Base](/knowledge-base)**. The AI reads them and uses them to answer questions, and shows which documents it used so you can check the source. See everything you've added on the **[Documents](/documents)** page.
 
-Or explore the **[Getting Started Guide](/docs/getting-started)** for a walkthrough of all features.
+### Train your team with the Tutorial Center
+The **[Tutorial Center](/tutorials)** keeps your how-to guides, training videos and reference PDFs on the device, organized by category and searchable. See **[Adding tutorials](/docs/tutorial-center)**.
 
----
-
-## Quick Links
-
-| I want to... | Go here |
-|--------------|---------|
-| Chat with the AI | [AI Chat →](/chat) |
-| Upload documents for AI | [Knowledge Base →](/knowledge-base) |
-| Install more apps | [Apps →](/supply-depot) |
-| Add Wikipedia/reference content | [Content Explorer →](/settings/zim/remote-explorer) |
-| Manage installed content | [Content Manager →](/settings/zim) |
-| Check for updates | [System Update →](/settings/update) |
-| View system status | [System Info →](/settings/system) |
+### Look things up in the Offline Library
+The **[Offline Library](/library)** holds complete reference collections such as Wikipedia, readable without an internet connection. The AI can use them too.
 
 ---
 
-## Keeping Your Server Updated
+## Where to start
 
-NOMAD works best when kept up to date while you have internet access. This ensures you have the latest:
-- Software features and bug fixes
-- Wikipedia and reference content
-- Educational materials
-- AI model improvements
+1. **[Getting Started](/docs/getting-started)** walks through the first steps.
+2. **[Use Cases](/docs/use-cases)** has ideas for putting the appliance to work.
+3. **[FAQ](/docs/faq)** answers common questions and helps with problems.
 
-When you go offline, you'll have everything you need — the last synced versions of all your content.
+---
 
-You can update on demand, or turn on **automatic updates** so NOMAD keeps its software, apps, and content current on its own while you have internet. See the **[Updates guide](/docs/updates)** for how it works.
+## Quick links
 
-**[Check for Updates →](/settings/update)**
+- **[Dashboard](/home)**: everything at a glance
+- **[AI Assistant](/chat)**: start a conversation
+- **[Knowledge Base](/knowledge-base)**: add documents for the AI to use
+- **[Tutorial Center](/tutorials)**: guides, videos and PDFs
+- **[Settings](/settings/system)**: AI models, apps, storage and updates

@@ -154,8 +154,9 @@ ok ".env ready (storage: $STORAGE)"
 # In production the admin container mounts the shared storage at /app/storage, so
 # the app and the containers it starts (Kiwix, File Browser) see the same folders.
 # In dev the app writes to admin/storage instead, so link the folders both sides
-# use. Without this, Kiwix starts with an empty library and crash-loops.
-for d in zim kb_uploads; do
+# use. Without this, Kiwix starts with an empty library and crash-loops, and
+# File Browser shows empty kb_uploads/tutorials folders.
+for d in zim kb_uploads tutorials; do
   mkdir -p "$STORAGE/$d"
   if [ -L "storage/$d" ]; then continue; fi
   if [ -d "storage/$d" ] && [ -n "$(ls -A "storage/$d")" ]; then
@@ -165,7 +166,7 @@ for d in zim kb_uploads; do
   mkdir -p storage; rmdir "storage/$d" 2>/dev/null || true
   ln -s "$STORAGE/$d" "storage/$d"
 done
-ok "admin/storage/{zim,kb_uploads} linked to $STORAGE"
+ok "admin/storage/{zim,kb_uploads,tutorials} linked to $STORAGE"
 
 say "Installing npm packages (several minutes on first run)"
 npm ci --no-audit --no-fund || die "npm ci failed"

@@ -1,4 +1,6 @@
 import { Link } from '@inertiajs/react'
+import { NON_TUTORIAL_GUIDES, tutorialViewHref } from '~/components/tutorials/TutorialCard'
+import type { TutorialItem } from '../../../types/tutorials'
 import { IconActivityHeartbeat, IconBooks, IconSchool } from '@tabler/icons-react'
 import type { ZimFileWithMetadata } from '../../../types/zim'
 import type { SystemInformationResponse } from '../../../types/system'
@@ -78,32 +80,41 @@ export function OfflineLibraryTile({
   )
 }
 
-// Reference pages that are not tutorials; kept off the Dashboard's short list.
-const NON_TUTORIAL_DOCS = new Set(['release-notes', 'api-reference', 'about'])
-
+/** The owner's newest tutorials first, then built-in guides, up to four rows. */
 export function TutorialsTile({
   docs,
+  tutorials,
   loading,
 }: {
   docs: Array<{ title: string; slug: string }>
+  tutorials: TutorialItem[]
   loading: boolean
 }) {
-  const guides = docs.filter((d) => !NON_TUTORIAL_DOCS.has(d.slug)).slice(0, 4)
+  const own = [...tutorials]
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 4)
+    .map((t) => ({ key: t.path, title: t.title, href: tutorialViewHref(t.path), note: t.category }))
+  const guides = docs
+    .filter((d) => !NON_TUTORIAL_GUIDES.has(d.slug))
+    .slice(0, 4 - own.length)
+    .map((d) => ({ key: d.slug, title: d.title, href: `/docs/${d.slug}`, note: 'Guide' }))
+  const rows = [...own, ...guides]
   return (
     <DashboardTile title="Tutorials" icon={IconSchool} href="/tutorials" linkLabel="Tutorial Center">
       {loading ? (
         <TileSkeleton lines={4} />
-      ) : guides.length === 0 ? (
-        <p className="text-sm text-text-secondary">No guides available yet.</p>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-text-secondary">No tutorials yet.</p>
       ) : (
         <ul className="divide-y divide-border-subtle">
-          {guides.map((d) => (
-            <li key={d.slug}>
+          {rows.map((r) => (
+            <li key={r.key}>
               <Link
-                href={`/docs/${d.slug}`}
-                className="block py-2 text-sm font-medium text-text-primary hover:text-desert-green"
+                href={r.href}
+                className="flex items-baseline justify-between gap-3 py-2 text-sm font-medium text-text-primary hover:text-desert-green"
               >
-                {d.title}
+                <span className="truncate">{r.title}</span>
+                <span className="shrink-0 text-xs font-normal text-text-muted">{r.note}</span>
               </Link>
             </li>
           ))}

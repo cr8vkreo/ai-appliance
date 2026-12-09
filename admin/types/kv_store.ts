@@ -2,7 +2,10 @@
 export const KV_STORE_SCHEMA = {
   'chat.suggestionsEnabled':    'boolean',
   'chat.lastModel':             'string',
+  // Legacy flag from the old one-shot docs embed; no longer read.
   'rag.docsEmbedded':           'boolean',
+  // JSON map of built-in guide path -> sha256, kept by RagService.discoverNomadDocs().
+  'rag.docsManifest':           'string',
   'rag.defaultIngestPolicy':    'string',
   // Master switch for chat-time knowledge base retrieval. Unset/null means ON —
   // the pre-existing behaviour. Turning it off skips the whole retrieval

@@ -9,6 +9,7 @@ import { AppAutoUpdateStatus, AutoUpdateStatus, CheckLatestVersionResult, Conten
 import { DownloadJobWithProgress, WikipediaState } from '../../types/downloads'
 import { EmbedJobWithProgress, FileWarningsResult, StoredFileInfo } from '../../types/rag'
 import type { CategoryWithStatus, ContentUpdateCheckResult, ResourceUpdateInfo } from '../../types/collections'
+import type { TutorialItem, TutorialUploadResult } from '../../types/tutorials'
 import { catchInternal } from './util'
 import { NomadChatResponse, NomadInstalledModel, NomadOllamaModel, OllamaChatRequest } from '../../types/ollama'
 import type { ChatSource } from '../../types/chat'
@@ -852,6 +853,54 @@ class API {
           },
         }
       )
+      return response.data
+    })()
+  }
+
+  async listTutorials() {
+    return catchInternal(async () => {
+      const response = await this.client.get<TutorialItem[]>('/tutorials')
+      return response.data
+    })()
+  }
+
+  /**
+   * Uploads tutorial files into a category folder. Not wrapped in catchInternal:
+   * the server's per-file messages (duplicate name, unsupported type) are shown
+   * to the user as they are.
+   */
+  async uploadTutorials(
+    files: File[],
+    category: string | null,
+    onProgress?: (percent: number) => void
+  ): Promise<TutorialUploadResult> {
+    const formData = new FormData()
+    for (const file of files) formData.append('file', file)
+    try {
+      const response = await this.client.post<TutorialUploadResult>(
+        '/tutorials/upload',
+        formData,
+        {
+          params: category ? { category } : undefined,
+          headers: { 'Content-Type': 'multipart/form-data' },
+          onUploadProgress: (e) => {
+            if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100))
+          },
+        }
+      )
+      return response.data
+    } catch (error: any) {
+      const data = error?.response?.data as TutorialUploadResult | undefined
+      if (data?.message) return data
+      return { message: 'The upload failed. Check the connection and try again.', saved: [], failed: [] }
+    }
+  }
+
+  async deleteTutorial(path: string) {
+    return catchInternal(async () => {
+      const response = await this.client.delete<{ success: boolean }>('/tutorials', {
+        data: { path },
+      })
       return response.data
     })()
   }
