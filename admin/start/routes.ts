@@ -87,7 +87,7 @@ router.get('/home', [HomeController, 'home'])
 router.on('/about').renderInertia('about')
 router.get('/chat', [ChatsController, 'inertia'])
 router.get('/supply-depot', [SupplyDepotController, 'index'])
-router.on('/knowledge-base').redirectToPath('/chat?knowledge_base=true') // redirect for legacy knowledge-base links
+router.get('/knowledge-base', [ChatsController, 'knowledgeBase'])
 router.on('/documents').renderInertia('documents')
 router.on('/tutorials').renderInertia('tutorials')
 router.on('/library').renderInertia('library')

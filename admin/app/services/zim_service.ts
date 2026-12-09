@@ -59,15 +59,23 @@ export class ZimService {
     const all = await listDirectoryContents(dirPath)
     const zimEntries = all.filter((item) => item.name.endsWith('.zim'))
 
+    // Titles come from the Kiwix library index ("Wikipedia 100" rather than the
+    // filename). Best-effort: a missing or unreadable index just leaves them null.
+    const metadata = await new KiwixLibraryService().getBookMetadataByFilename().catch((err) => {
+      logger.warn(`[ZimService] Could not read library titles: ${(err as Error).message}`)
+      return new Map<string, { title: string; description?: string; creator?: string }>()
+    })
+
     const files = await Promise.all(
       zimEntries.map(async (entry) => {
         const filePath = entry.type === 'file' ? entry.key : join(dirPath, entry.name)
         const stats = await getFileStatsIfExists(filePath)
+        const meta = metadata.get(entry.name)
         return {
           ...entry,
-          title: null,
-          summary: null,
-          author: null,
+          title: meta?.title || null,
+          summary: meta?.description || null,
+          author: meta?.creator || null,
           size_bytes: stats ? Number(stats.size) : null,
         }
       })

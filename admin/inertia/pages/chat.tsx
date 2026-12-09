@@ -7,7 +7,11 @@ export default function Chat(props: { settings: { chatSuggestionsEnabled: boolea
   return (
     <AppShell fullHeight>
       <Head title={aiAssistantName} />
-      <ChatComponent enabled={true} suggestionsEnabled={props.settings.chatSuggestionsEnabled} />
+      <ChatComponent
+        enabled={true}
+        suggestionsEnabled={props.settings.chatSuggestionsEnabled}
+        initialPrompt={new URLSearchParams(window.location.search).get('q') ?? undefined}
+      />
     </AppShell>
   )
 }

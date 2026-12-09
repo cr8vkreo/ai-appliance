@@ -1,333 +1,186 @@
-import {
-  IconBolt,
-  IconHelp,
-  IconSettings,
-  IconWifiOff,
-} from '@tabler/icons-react'
+import { useMemo } from 'react'
 import { Head, Link, router, usePage } from '@inertiajs/react'
+import { useQuery } from '@tanstack/react-query'
+import { IconBolt } from '@tabler/icons-react'
 import AppLayout from '~/layouts/AppLayout'
-import { getServiceLink } from '~/lib/navigation'
-import { ServiceSlim } from '../../types/services'
-import DynamicIcon, { DynamicIconName } from '~/components/DynamicIcon'
+import Alert from '~/components/Alert'
+import AskAssistantCard from '~/components/dashboard/AskAssistantCard'
+import { KnowledgeBaseTile, RecentDocumentsTile } from '~/components/dashboard/KnowledgeTiles'
+import {
+  OfflineLibraryTile,
+  SystemHealthTile,
+  TutorialsTile,
+} from '~/components/dashboard/OverviewTiles'
+import ShortcutsSection from '~/components/dashboard/ShortcutsSection'
 import { useUpdateAvailable } from '~/hooks/useUpdateAvailable'
 import { useSystemSetting } from '~/hooks/useSystemSetting'
+import { useSystemInfo } from '~/hooks/useSystemInfo'
+import useEmbedJobs from '~/hooks/useEmbedJobs'
+import { recentUploads, summarizeKnowledgeBase } from '~/lib/dashboard_summary'
+import { getServiceLink } from '~/lib/navigation'
 import api from '~/lib/api'
-import Alert from '~/components/Alert'
-import { SERVICE_NAMES, OPTIONAL_APP_SERVICES } from '../../constants/service_names'
-import LinkTileModal from '~/components/LinkTileModal'
-import { IconPlus, IconPencil, IconTrash, IconExternalLink } from '@tabler/icons-react'
-import { useState } from 'react'
-import { linkTileColor } from '../../constants/link_tile_colors'
+import { BRAND } from '~/lib/brand'
+import type { ServiceSlim } from '../../types/services'
+import type { ZimFileWithMetadata } from '../../types/zim'
+import { SERVICE_NAMES } from '../../constants/service_names'
 
-// System items shown after all apps
-const SYSTEM_ITEMS = [
-  {
-    label: 'Easy Setup',
-    to: '/easy-setup',
-    target: '',
-    description:
-      'Not sure where to start? Use the setup wizard to configure your appliance.',
-    icon: <IconBolt size={48} />,
-    installed: true,
-    displayOrder: 50,
-    poweredBy: null,
-  },
-  {
-    label: 'Docs',
-    to: '/docs/home',
-    target: '',
-    description: 'Read the user guides',
-    icon: <IconHelp size={48} />,
-    installed: true,
-    displayOrder: 52,
-    poweredBy: null,
-  },
-  {
-    label: 'Settings',
-    to: '/settings/system',
-    target: '',
-    description: 'Configure your appliance',
-    icon: <IconSettings size={48} />,
-    installed: true,
-    displayOrder: 53,
-    poweredBy: null,
-  },
-]
-
-interface DashboardItem {
-  label: string
-  to: string
-  target: string
-  description: string
-  icon: React.ReactNode
-  installed: boolean
-  displayOrder: number
-  poweredBy: string | null
-  /** Set only for user-added link tiles, which render differently and can be edited. */
-  linkTile?: ServiceSlim
+function greeting(date = new Date()) {
+  const h = date.getHours()
+  if (h < 12) return 'Good morning'
+  if (h < 18) return 'Good afternoon'
+  return 'Good evening'
 }
 
-export default function Home(props: {
-  system: {
-    services: ServiceSlim[]
-  }
-}) {
-  const items: DashboardItem[] = []
-  const updateInfo = useUpdateAvailable();
+export default function Home(props: { system: { services: ServiceSlim[] } }) {
   const { aiAssistantName } = usePage<{ aiAssistantName: string }>().props
+  const assistantName = aiAssistantName || 'AI Assistant'
+  const services = props.system.services
+  const ollama = services.find((s) => s.service_name === SERVICE_NAMES.OLLAMA && s.installed)
+  const kiwix = services.find((s) => s.service_name === SERVICE_NAMES.KIWIX && s.installed)
+  const aiInstalled = Boolean(ollama)
+  const linkTiles = services.filter((s) => s.is_link_tile && s.custom_url)
 
-  // Link tile management. `editingTile` null with the modal open means "create".
-  const [linkModalOpen, setLinkModalOpen] = useState(false)
-  const [editingTile, setEditingTile] = useState<ServiceSlim | null>(null)
-  // Deleting a tile is not undoable and the tiles are user-entered, so the trash
-  // icon arms a confirm rather than deleting on the first click.
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null)
-  const [linkError, setLinkError] = useState<string | null>(null)
+  const updateInfo = useUpdateAvailable()
+  const { data: setupVisited } = useSystemSetting({ key: 'ui.hasVisitedEasySetup' })
+  const setupPending =
+    setupVisited !== undefined && String(setupVisited?.value ?? '') !== 'true'
 
-  const refreshServices = () => router.reload({ only: ['system'] })
-
-  const handleDeleteTile = async (serviceName: string) => {
-    const result = await api.deleteLinkTile(serviceName)
-    setPendingDelete(null)
-    if (!result?.success) {
-      setLinkError('Failed to remove this link.')
-      return
-    }
-    refreshServices()
-  }
-
-
-  // Check if user has visited Easy Setup
-  const { data: easySetupVisited } = useSystemSetting({
-    key: 'ui.hasVisitedEasySetup'
+  // Each tile loads on its own, so a slow or offline part only affects its tile.
+  // Query keys match the Knowledge Base and library pages so the data is shared.
+  const { data: storedFiles = [], isLoading: filesLoading } = useQuery({
+    queryKey: ['storedFiles'],
+    queryFn: () => api.getStoredRAGFiles(),
+    select: (data) => data || [],
+    enabled: aiInstalled,
   })
-  const shouldHighlightEasySetup = easySetupVisited?.value ? String(easySetupVisited.value) !== 'true' : false
+  const { data: embedJobs = [] } = useEmbedJobs({ enabled: aiInstalled })
+  const { data: searchHealth } = useQuery({
+    queryKey: ['qdrantHealth'],
+    queryFn: () => api.checkRAGHealth(),
+    refetchInterval: 30_000,
+    enabled: aiInstalled,
+  })
+  const { data: zimFiles = [], isLoading: zimLoading } = useQuery<ZimFileWithMetadata[]>({
+    queryKey: ['zim-files'],
+    queryFn: async () => (await api.listZimFiles())?.data.files ?? [],
+    refetchOnWindowFocus: false,
+    enabled: Boolean(kiwix),
+  })
+  const { data: docs = [], isLoading: docsLoading } = useQuery({
+    queryKey: ['docs'],
+    queryFn: async () => (await api.listDocs()) ?? [],
+  })
+  const { data: systemInfo } = useSystemInfo({ enabled: true })
 
-  // Add installed services (non-dependency services only). Link tiles are user-added
-  // shortcuts with no container behind them, so they are collected separately below
-  // and rendered with their own treatment. Optional apps (PDF tools, file manager)
-  // are opened from Settings → Apps and stay off the Dashboard.
-  props.system.services
-    .filter(
-      (service) =>
-        service.installed &&
-        (service.ui_location || service.custom_url) &&
-        !service.is_link_tile &&
-        !OPTIONAL_APP_SERVICES.includes(service.service_name)
-    )
-    .forEach((service) => {
-      items.push({
-        // Inject custom AI Assistant name if this is the chat service
-        label: service.service_name === SERVICE_NAMES.OLLAMA && aiAssistantName ? aiAssistantName : (service.friendly_name || service.service_name),
-        to:
-          service.ui_location || service.custom_url
-            ? getServiceLink(service.ui_location || '', service.custom_url)
-            : '#',
-        target: '_blank',
-        description:
-          service.description ||
-          `Access the ${service.friendly_name || service.service_name} application`,
-        icon: service.icon ? (
-          <DynamicIcon icon={service.icon as DynamicIconName} className="!size-12" />
-        ) : (
-          <IconWifiOff size={48} />
-        ),
-        installed: service.installed,
-        displayOrder: service.display_order ?? 100,
-        poweredBy: service.powered_by ?? null,
-      })
-    })
+  const processingPaths = useMemo(
+    () => new Set(embedJobs.map((j) => j.filePath)),
+    [embedJobs]
+  )
+  const summary = useMemo(
+    () => (aiInstalled ? summarizeKnowledgeBase(storedFiles, embedJobs) : null),
+    [aiInstalled, storedFiles, embedJobs]
+  )
 
-  // User-added link tiles: shortcuts to things NOMAD does not manage.
-  props.system.services
-    .filter((service) => service.is_link_tile && service.custom_url)
-    .forEach((service) => {
-      items.push({
-        label: service.friendly_name || service.service_name,
-        to: getServiceLink('', service.custom_url),
-        target: '_blank',
-        description: service.description || 'Opens in a new tab',
-        icon: <DynamicIcon icon={service.icon as DynamicIconName} className="!size-12" />,
-        installed: true,
-        displayOrder: service.display_order ?? 90,
-        poweredBy: null,
-        linkTile: service,
-      })
-    })
+  const suggestions = useMemo(() => {
+    const latest = recentUploads(storedFiles, 1)[0]
+    return [
+      latest ? `Summarize the document "${latest.fileName}"` : null,
+      'What topics does my knowledge base cover?',
+      'Draft a short, professional email to a customer',
+    ].filter((s): s is string => Boolean(s))
+  }, [storedFiles])
 
-  // Add system items
-  items.push(...SYSTEM_ITEMS)
-
-  // Sort all items by display order
-  items.sort((a, b) => a.displayOrder - b.displayOrder)
+  const readerUrl =
+    kiwix && (kiwix.ui_location || kiwix.custom_url)
+      ? getServiceLink(kiwix.ui_location || '', kiwix.custom_url)
+      : null
 
   return (
-    <AppLayout>
+    <AppLayout quickChat={false}>
       <Head title="Dashboard" />
-      {
-        updateInfo?.updateAvailable && (
-          <div className='flex justify-center items-center p-4 w-full'>
-            <Alert
-              title="An update is available!"
-              type="info-inverted"
-              variant="solid"
-              className="w-full"
-              buttonProps={{
-                variant: 'primary',
-                children: 'Go to Settings',
-                icon: 'IconSettings',
-                onClick: () => router.visit('/settings/update'),
-              }}
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+        <header>
+          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
+            {greeting()}
+          </h1>
+          <p className="mt-1 text-sm text-text-secondary">
+            Welcome to {BRAND.name}. Everything here runs on this device.
+          </p>
+        </header>
+
+        {updateInfo?.updateAvailable && (
+          <Alert
+            title="An update is available"
+            type="info-inverted"
+            variant="solid"
+            className="w-full"
+            buttonProps={{
+              variant: 'primary',
+              children: 'View update',
+              icon: 'IconSettings',
+              onClick: () => router.visit('/settings/update'),
+            }}
+          />
+        )}
+
+        {setupPending && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-desert-green/40 bg-desert-green-lighter px-4 py-3">
+            <p className="flex items-center gap-2 text-sm text-text-primary">
+              <IconBolt className="size-5 text-desert-green-dark" />
+              Finish setting up your appliance: choose an AI model and add content.
+            </p>
+            <Link
+              href="/easy-setup"
+              className="rounded-lg bg-desert-green px-3 py-1.5 text-sm font-medium text-white hover:bg-desert-green-dark"
+            >
+              Continue setup
+            </Link>
+          </div>
+        )}
+
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <AskAssistantCard
+              aiAssistantName={assistantName}
+              aiInstalled={aiInstalled}
+              suggestions={suggestions}
             />
           </div>
-        )
-      }
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4">
-        {items.map((item) => {
-          const isEasySetup = item.label === 'Easy Setup'
-          const shouldHighlight = isEasySetup && shouldHighlightEasySetup
-
-          const isLinkTile = Boolean(item.linkTile)
-          // A flat surface color read as a stark white card next to the filled
-          // app tiles. Tint from the brand palette instead, user-chosen.
-          const tileColor = linkTileColor(item.linkTile?.link_color)
-
-          // Link tiles are deliberately not styled like managed apps: outlined
-          // rather than filled, with an external-link marker. If they looked the
-          // same, users would expect Start/Stop/Update and file bugs when those
-          // controls are not there.
-          const tileContent = (
-            <div
-              className={
-                isLinkTile
-                  ? `relative rounded border-2 border-dashed ${tileColor.border} ${tileColor.bg} text-text-primary hover:bg-surface-secondary transition-colors shadow-sm h-48 flex flex-col items-center justify-center cursor-pointer text-center px-4`
-                  : 'relative rounded border-desert-green border-2 bg-desert-green hover:bg-transparent hover:text-text-primary text-white transition-colors shadow-sm h-48 flex flex-col items-center justify-center cursor-pointer text-center px-4'
-              }
-            >
-              {isLinkTile && (
-                <span
-                  className={`absolute top-2 left-2 ${tileColor.marker}`}
-                  title="A shortcut you added. The appliance does not manage this."
-                >
-                  <IconExternalLink size={16} />
-                </span>
-              )}
-              {shouldHighlight && (
-                <span className="absolute top-2 right-2 flex items-center justify-center">
-                  <span
-                    className="animate-ping absolute inline-flex w-16 h-6 rounded-full bg-desert-orange-light opacity-75"
-                    style={{ animationDuration: '1.5s' }}
-                  ></span>
-                  <span className="relative inline-flex items-center rounded-full px-2.5 py-1 bg-desert-orange-light text-xs font-semibold text-white shadow-sm">
-                    Start here!
-                  </span>
-                </span>
-              )}
-              <div className="flex items-center justify-center mb-2">{item.icon}</div>
-              <h3 className="font-bold text-2xl">{item.label}</h3>
-              {item.poweredBy && <p className="text-sm opacity-80">Powered by {item.poweredBy}</p>}
-              <p className="xl:text-lg mt-2">{item.description}</p>
-            </div>
-          )
-
-          if (isLinkTile) {
-            const tile = item.linkTile!
-            const confirming = pendingDelete === tile.service_name
-
-            return (
-              <div key={item.label} className="group relative">
-                <a href={item.to} target="_blank" rel="noopener noreferrer">
-                  {tileContent}
-                </a>
-
-                {confirming ? (
-                  <div className="absolute top-2 right-2 flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteTile(tile.service_name)}
-                      className="rounded bg-desert-red px-2 py-1 text-xs font-medium text-white hover:brightness-110"
-                    >
-                      Remove
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPendingDelete(null)}
-                      className="rounded border border-border-default bg-surface-primary px-2 py-1 text-xs text-text-secondary hover:bg-surface-secondary"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingTile(tile)
-                        setLinkModalOpen(true)
-                      }}
-                      title="Edit this link"
-                      aria-label="Edit this link"
-                      className="rounded p-1 text-text-muted hover:bg-surface-secondary hover:text-text-primary"
-                    >
-                      <IconPencil size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPendingDelete(tile.service_name)}
-                      title="Remove this link"
-                      aria-label="Remove this link"
-                      className="rounded p-1 text-text-muted hover:bg-surface-secondary hover:text-desert-red"
-                    >
-                      <IconTrash size={16} />
-                    </button>
-                  </div>
-                )}
-              </div>
-            )
-          }
-
-          return item.target === '_blank' ? (
-            <a key={item.label} href={item.to} target="_blank" rel="noopener noreferrer">
-              {tileContent}
-            </a>
-          ) : (
-            <Link key={item.label} href={item.to}>
-              {tileContent}
-            </Link>
-          )
-        })}
-
-        {/* Add-a-link affordance, last in the grid so it never displaces an app. */}
-        <button
-          type="button"
-          onClick={() => {
-            setEditingTile(null)
-            setLinkModalOpen(true)
-          }}
-          className="rounded border-2 border-dashed border-border-default bg-transparent text-text-muted hover:border-desert-green hover:text-text-primary transition-colors h-48 flex flex-col items-center justify-center cursor-pointer text-center px-4"
-        >
-          <IconPlus size={40} />
-          <h3 className="font-bold text-xl mt-2">Add a Link</h3>
-          <p className="text-sm mt-1">A shortcut to something else on your network</p>
-        </button>
-      </div>
-
-      {linkError && (
-        <div className="px-4 pb-4">
-          <Alert title={linkError} type="error" variant="solid" className="w-full" />
+          <SystemHealthTile
+            ai={{ installed: aiInstalled, status: ollama?.status }}
+            library={{ installed: Boolean(kiwix), status: kiwix?.status }}
+            searchOnline={searchHealth?.online}
+            aiInstalled={aiInstalled}
+            info={systemInfo}
+          />
         </div>
-      )}
 
-      <LinkTileModal
-        open={linkModalOpen}
-        tile={editingTile}
-        onClose={() => setLinkModalOpen(false)}
-        onSaved={() => {
-          setLinkModalOpen(false)
-          refreshServices()
-        }}
-        showError={(msg) => setLinkError(msg)}
-      />
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+          {aiInstalled && (
+            <>
+              <KnowledgeBaseTile
+                summary={summary}
+                loading={filesLoading}
+                online={searchHealth?.online}
+              />
+              <RecentDocumentsTile
+                files={storedFiles}
+                processingPaths={processingPaths}
+                loading={filesLoading}
+              />
+            </>
+          )}
+          <OfflineLibraryTile
+            installed={Boolean(kiwix)}
+            readerUrl={readerUrl}
+            files={zimFiles}
+            loading={zimLoading}
+          />
+          <TutorialsTile docs={docs} loading={docsLoading} />
+        </div>
+
+        <ShortcutsSection tiles={linkTiles} />
+      </div>
     </AppLayout>
   )
 }

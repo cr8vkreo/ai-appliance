@@ -37,7 +37,10 @@ import Switch from '~/components/inputs/Switch'
 
 interface KnowledgeBaseModalProps {
   aiAssistantName?: string
-  onClose: () => void
+  /** Required for the modal; unused on the full page. */
+  onClose?: () => void
+  /** 'modal' (default) overlays the chat; 'page' renders inline on /knowledge-base. */
+  variant?: 'modal' | 'page'
 }
 
 // File extensions the in-browser viewer can render. Must stay in sync with
@@ -191,7 +194,9 @@ function pickRowAction(record: KbFileGroup, hasWarnings: boolean): RowAction | n
 export default function KnowledgeBaseModal({
   aiAssistantName = 'AI Assistant',
   onClose,
+  variant = 'modal',
 }: KnowledgeBaseModalProps) {
+  const isPage = variant === 'page'
   const { addNotification } = useNotifications()
   const [files, setFiles] = useState<File[]>([])
   const [isUploading, setIsUploading] = useState(false)
@@ -558,13 +563,31 @@ export default function KnowledgeBaseModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-sm transition-opacity">
+    <div
+      className={
+        isPage
+          ? ''
+          : 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 backdrop-blur-sm transition-opacity'
+      }
+    >
       {/* 6xl, not 5xl: the Active column added ~57px and put the table back over the
           modal width, which is the exact defect #1198 fixed (the Delete button falls
           off the right edge at every viewport). Measured on NOMAD3: table 1018px
           against 961px of usable width at 5xl. */}
-      <div className="bg-surface-primary rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between p-6 border-b border-border-subtle shrink-0">
+      <div
+        className={
+          isPage
+            ? ''
+            : 'bg-surface-primary rounded-lg shadow-xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col'
+        }
+      >
+        <div
+          className={
+            isPage
+              ? 'hidden'
+              : 'flex items-center justify-between p-6 border-b border-border-subtle shrink-0'
+          }
+        >
           <h2 className="text-2xl font-semibold text-text-primary">Knowledge Base</h2>
           <button
             onClick={onClose}
@@ -573,7 +596,7 @@ export default function KnowledgeBaseModal({
             <IconX className="h-6 w-6 text-text-muted" />
           </button>
         </div>
-        <div className="overflow-y-auto flex-1 p-6">
+        <div className={isPage ? '' : 'overflow-y-auto flex-1 p-6'}>
           {qdrantOffline && (
             <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm dark:bg-red-950 dark:border-red-800 dark:text-red-300 flex items-center justify-between gap-4">
               <span>
@@ -590,7 +613,7 @@ export default function KnowledgeBaseModal({
               </StyledButton>
             </div>
           )}
-          <div className="bg-surface-primary rounded-lg border shadow-md overflow-hidden">
+          <div className="bg-surface-primary rounded-lg border border-border-subtle shadow-md overflow-hidden">
             <div className="p-6">
               <FileUploader
                 ref={fileUploaderRef}
@@ -622,7 +645,7 @@ export default function KnowledgeBaseModal({
                 </StyledButton>
               </div>
             </div>
-            <div className="border-t bg-surface-primary p-6">
+            <div className="border-t border-border-subtle bg-surface-primary p-6">
               <h3 className="text-lg font-semibold text-desert-green mb-4">
                 Why upload documents to your Knowledge Base?
               </h3>

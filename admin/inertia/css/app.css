@@ -155,6 +155,21 @@ body {
   );
 }
 
+/*
+ * Tailwind 4 draws a bare `border` in currentColor (near-black), where Tailwind 3
+ * used a light gray. Restore a themed default so borders without an explicit color
+ * match the light and dark themes. Explicit border-* colors still win.
+ */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border-subtle, currentColor);
+  }
+}
+
 /* Chrome / Safari */
 .themed-scrollbar::-webkit-scrollbar {
   width: 0px;

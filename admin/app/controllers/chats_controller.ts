@@ -26,6 +26,15 @@ export default class ChatsController {
     })
   }
 
+  async knowledgeBase({ inertia }: HttpContext) {
+    const aiAssistantInstalled = await this.systemService.checkServiceInstalled(SERVICE_NAMES.OLLAMA)
+    if (!aiAssistantInstalled) {
+      // The knowledge base is searched by the AI Assistant, so it needs it installed first.
+      return inertia.render('ai-setup-required')
+    }
+    return inertia.render('knowledge-base')
+  }
+
   async index({}: HttpContext) {
     return await this.chatService.getAllSessions()
   }

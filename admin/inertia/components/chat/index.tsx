@@ -21,6 +21,8 @@ interface ChatProps {
   onClose?: () => void
   suggestionsEnabled?: boolean
   streamingEnabled?: boolean
+  /** A question to send as soon as a model is ready (e.g. from the Dashboard's Ask box). */
+  initialPrompt?: string
 }
 
 export default function Chat({
@@ -29,6 +31,7 @@ export default function Chat({
   onClose,
   suggestionsEnabled = false,
   streamingEnabled = true,
+  initialPrompt,
 }: ChatProps) {
   const queryClient = useQueryClient()
   const { openModal, closeAllModals } = useModals()
@@ -573,6 +576,23 @@ export default function Chat({
     },
     [activeSessionId, messages, selectedModel, collectionFilter, chatMutation, queryClient, streamingEnabled, effectiveThinking, abortCurrentStream]
   )
+
+
+  // Send the Dashboard's question once a model is selected. The ref guards against
+  // double-sending under StrictMode or re-renders; the query string is cleared so a
+  // page refresh does not ask the same question again.
+  const initialPromptSentRef = useRef(false)
+  useEffect(() => {
+    const prompt = initialPrompt?.trim()
+    if (!prompt || initialPromptSentRef.current || !enabled || !selectedModel) return
+    initialPromptSentRef.current = true
+    const url = new URL(window.location.href)
+    if (url.searchParams.has('q')) {
+      url.searchParams.delete('q')
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    }
+    handleSendMessage(prompt)
+  }, [initialPrompt, enabled, selectedModel, handleSendMessage])
 
   return (
     <>

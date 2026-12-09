@@ -94,6 +94,8 @@ export class DocsService {
   private static readonly TITLE_OVERRIDES: Record<string, string> = {
     'faq': 'FAQ',
     'community-add-ons': 'Community Add-Ons',
+    // File keeps its old name because in-app links point at /docs/supply-depot-apps#<app>.
+    'supply-depot-apps': 'Optional Apps',
   }
 
   private prettify(filename: string) {

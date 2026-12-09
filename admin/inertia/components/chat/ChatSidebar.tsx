@@ -142,7 +142,7 @@ export default function ChatSidebar({
         </StyledButton>
         <StyledButton
           onClick={() => {
-            setIsKnowledgeBaseModalOpen(true)
+            router.visit('/knowledge-base')
           }}
           icon="IconBrain"
           variant="primary"

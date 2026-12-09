@@ -188,6 +188,27 @@ export class KiwixLibraryService {
   }
 
   /**
+   * Display metadata for each book in the library XML, keyed by ZIM filename
+   * (e.g. "wikipedia_en_100_mini_2026-01.zim"). Empty when the file is missing.
+   */
+  async getBookMetadataByFilename(): Promise<
+    Map<string, { title: string; description?: string; creator?: string }>
+  > {
+    try {
+      const content = await readFile(this.getLibraryFilePath(), 'utf-8')
+      return new Map(
+        this._parseExistingBooks(content).map((b) => [
+          b.path.split('/').at(-1) ?? b.path,
+          { title: b.title, description: b.description, creator: b.creator },
+        ])
+      )
+    } catch (err: any) {
+      if (err.code === 'ENOENT') return new Map()
+      throw err
+    }
+  }
+
+  /**
    * Returns the number of books currently listed in the library XML, or 0 if the
    * file doesn't exist yet. Used to report a before/after delta on a manual rescan.
    */

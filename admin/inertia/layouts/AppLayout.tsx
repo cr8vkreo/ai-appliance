@@ -11,8 +11,11 @@ import { SERVICE_NAMES } from '../../constants/service_names'
  */
 export default function AppLayout({
   children,
+  quickChat = true,
 }: {
   children: React.ReactNode
+  /** Show the floating quick-chat button. Off on pages that have their own ask box. */
+  quickChat?: boolean
   /** @deprecated No longer has an effect; kept so existing pages compile. */
   compact?: boolean
 }) {
@@ -22,7 +25,7 @@ export default function AppLayout({
   return (
     <AppShell>
       {children}
-      {aiAssistantInstalled.isInstalled && (
+      {quickChat && aiAssistantInstalled.isInstalled && (
         <>
           <ChatButton onClick={() => setIsChatOpen(true)} />
           <ChatModal open={isChatOpen} onClose={() => setIsChatOpen(false)} />
