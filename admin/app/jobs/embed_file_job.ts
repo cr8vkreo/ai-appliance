@@ -346,6 +346,8 @@ export class EmbedFileJob {
         filePath: data.filePath,
         progress: typeof job.progress === 'number' ? job.progress : 0,
         status: data.status ?? 'waiting',
+        // A job that hit an error is retried later; say why so the UI does not just show "waiting".
+        error: job.attemptsMade > 0 && job.failedReason ? job.failedReason : undefined,
         lastBatchAt: data.lastBatchAt,
         startedAt: data.startedAt,
         chunks: data.chunks,

@@ -2,16 +2,33 @@ import type { EmbedJobWithProgress, StoredFileInfo } from '../../types/rag.js'
 
 /**
  * Plain-language status of one knowledge base file, as the Dashboard and the
- * Documents page show it. "processing" wins over the stored state because a
+ * Documents page show it. A running job wins over the stored state because a
  * file being indexed still reads `pending_decision` until its last batch lands.
  */
-export type FileStatus = 'ready' | 'processing' | 'waiting' | 'not_indexed' | 'failed'
+export type FileStatus =
+  | 'ready'
+  | 'processing'
+  | 'retrying'
+  | 'queued'
+  | 'needs_approval'
+  | 'not_indexed'
+  | 'failed'
+
+/** Active embed jobs by file path, with the error of a job that is retrying. */
+export type ActiveJobs = ReadonlyMap<string, { error?: string }>
+
+export function activeJobsByPath(
+  jobs: ReadonlyArray<Pick<EmbedJobWithProgress, 'filePath' | 'error'>>
+): ActiveJobs {
+  return new Map(jobs.map((j) => [j.filePath, { error: j.error }]))
+}
 
 export function fileStatus(
   file: Pick<StoredFileInfo, 'source' | 'state'>,
-  processingPaths: ReadonlySet<string>
+  jobs: ActiveJobs
 ): FileStatus {
-  if (processingPaths.has(file.source)) return 'processing'
+  const job = jobs.get(file.source)
+  if (job) return job.error ? 'retrying' : 'processing'
   switch (file.state) {
     case 'indexed':
       return 'ready'
@@ -20,16 +37,21 @@ export function fileStatus(
       return 'failed'
     case 'browse_only':
       return 'not_indexed'
-    // pending_decision, or no state row yet (queued but not started).
+    case 'pending_decision':
+      // Library content under the "ask me first" policy.
+      return 'needs_approval'
     default:
-      return 'waiting'
+      // No state row yet: queued but not started.
+      return 'queued'
   }
 }
 
 export const FILE_STATUS_LABEL: Record<FileStatus, string> = {
   ready: 'Ready',
   processing: 'Processing',
-  waiting: 'Waiting',
+  retrying: 'Retrying',
+  queued: 'Queued',
+  needs_approval: 'Needs approval',
   not_indexed: 'Not indexed',
   failed: 'Failed',
 }
@@ -37,10 +59,14 @@ export const FILE_STATUS_LABEL: Record<FileStatus, string> = {
 export type KnowledgeBaseSummary = {
   /** Files the AI can search right now (indexed and switched on). */
   searchable: number
+  /** Running or queued. */
   processing: number
+  /** Running into errors and trying again (for example, the AI engine is not ready). */
+  retrying: number
   /** Indexed for the AI but switched off by the user. */
   switchedOff: number
-  waiting: number
+  /** Library content waiting for the owner's go-ahead. */
+  needsApproval: number
   failed: number
   /** User-uploaded documents only (not guides or library content). */
   documents: number
@@ -48,30 +74,37 @@ export type KnowledgeBaseSummary = {
 
 export function summarizeKnowledgeBase(
   files: StoredFileInfo[],
-  activeJobs: Pick<EmbedJobWithProgress, 'filePath'>[]
+  activeJobs: ReadonlyArray<Pick<EmbedJobWithProgress, 'filePath' | 'error'>>
 ): KnowledgeBaseSummary {
-  const processingPaths = new Set(activeJobs.map((j) => j.filePath))
+  const jobs = activeJobsByPath(activeJobs)
   const summary: KnowledgeBaseSummary = {
     searchable: 0,
     processing: 0,
+    retrying: 0,
     switchedOff: 0,
-    waiting: 0,
+    needsApproval: 0,
     failed: 0,
     documents: 0,
   }
   for (const file of files) {
     if (file.isUserUpload) summary.documents++
-    const status = fileStatus(file, processingPaths)
+    const status = fileStatus(file, jobs)
     if (status === 'ready') {
       if (file.active) summary.searchable++
       else summary.switchedOff++
-    } else if (status === 'processing') summary.processing++
-    else if (status === 'waiting') summary.waiting++
+    } else if (status === 'processing' || status === 'queued') summary.processing++
+    else if (status === 'retrying') summary.retrying++
+    else if (status === 'needs_approval') summary.needsApproval++
     else if (status === 'failed') summary.failed++
   }
   // A job can be running for a file whose state row is not listed yet.
   const listed = new Set(files.map((f) => f.source))
-  for (const path of processingPaths) if (!listed.has(path)) summary.processing++
+  for (const [path, job] of jobs) {
+    if (!listed.has(path)) {
+      if (job.error) summary.retrying++
+      else summary.processing++
+    }
+  }
   return summary
 }
 

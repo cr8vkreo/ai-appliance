@@ -26,7 +26,7 @@ The first time you open the appliance, a short setup asks you to:
 2. **Add documents** (optional). Anything you add now is ready for the AI to use.
 3. **Pick offline library content** (optional), such as Wikipedia.
 
-Downloads need an internet connection. Once they finish, everything works offline. You can run the setup again at any time from **[/easy-setup](/easy-setup)**.
+Downloads need an internet connection. Once they finish, everything works offline. You can run it again at any time from **[Setup](/setup)**.
 
 ---
 

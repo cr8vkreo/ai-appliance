@@ -8,6 +8,7 @@ import Input from '~/components/inputs/Input'
 import { useNotifications } from '~/context/NotificationContext'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '~/lib/api'
+import KnowledgeBaseMaintenance from '~/components/settings/KnowledgeBaseMaintenance'
 
 export default function AdvancedPage(props: {
   advanced: {
@@ -133,6 +134,18 @@ export default function AdvancedPage(props: {
             Advanced configuration for operators. These settings are optional — the defaults work
             for most deployments.
           </p>
+
+          <StyledSectionHeader title="Knowledge base maintenance" className="mt-8 mb-4" />
+          <div className="bg-surface-primary rounded-lg border-2 border-border-subtle p-6">
+            <p className="text-sm text-text-secondary mb-4">
+              Rebuild the AI&rsquo;s search index from the documents and library content on disk.
+              Only needed after a problem or a change of embedding model: it takes a long time on
+              large libraries, and search results are incomplete until it finishes. Everyday
+              tasks (adding documents, syncing new files) are on the{' '}
+              <a href="/knowledge-base" className="underline">Knowledge Base</a> page.
+            </p>
+            <KnowledgeBaseMaintenance />
+          </div>
 
           <StyledSectionHeader title="Connectivity" className="mt-8 mb-4" />
           <div className="bg-surface-primary rounded-lg border-2 border-border-subtle p-6">

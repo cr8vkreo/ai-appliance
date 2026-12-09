@@ -95,8 +95,11 @@ router.get('/tutorials/view/*', [TutorialsController, 'view'])
 router.get('/tutorials/files/*', [TutorialsController, 'file'])
 router.on('/library').renderInertia('library')
 
-router.get('/easy-setup', [EasySetupController, 'index'])
-router.get('/easy-setup/complete', [EasySetupController, 'complete'])
+router.get('/setup', [EasySetupController, 'index'])
+router.get('/setup/progress', [EasySetupController, 'progress'])
+// Old wizard addresses, kept so bookmarks and older links still work.
+router.get('/easy-setup', ({ response }) => response.redirect('/setup'))
+router.get('/easy-setup/complete', ({ response }) => response.redirect('/setup/progress'))
 documented(
   router.get('/api/easy-setup/curated-categories', [EasySetupController, 'listCuratedCategories']),
   {

@@ -84,7 +84,7 @@ export function getAllDiskDisplayItems(
   return []
 }
 
-/** Get primary disk info for storage projection (easy-setup page) */
+/** Get primary disk info for storage projection (setup page) */
 export function getPrimaryDiskInfo(
   disks: NomadDiskInfo[] | undefined,
   fsSize: Systeminformation.FsSizeData[] | undefined

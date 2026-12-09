@@ -5,6 +5,7 @@ import {
   FILE_STATUS_LABEL,
   fileStatus,
   recentUploads,
+  type ActiveJobs,
   type FileStatus,
   type KnowledgeBaseSummary,
 } from '~/lib/dashboard_summary'
@@ -15,14 +16,23 @@ import DashboardTile, { StatusDot, TileSkeleton, timeAgo } from './DashboardTile
 const STATUS_CHIP: Record<FileStatus, string> = {
   ready: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   processing: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-  waiting: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
+  retrying: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
+  queued: 'bg-surface-secondary text-text-secondary',
+  needs_approval: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
   not_indexed: 'bg-surface-secondary text-text-muted',
   failed: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
 }
 
-export function FileStatusChip({ status }: { status: FileStatus }) {
+export function FileStatusChip({ status, detail }: { status: FileStatus; detail?: string }) {
+  const title =
+    status === 'retrying'
+      ? `Trying again automatically. Last error: ${detail ?? 'unknown'}`
+      : status === 'needs_approval'
+        ? 'Approve it on the Knowledge Base page to let the AI read it.'
+        : undefined
   return (
     <span
+      title={title}
       className={classNames(
         'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium',
         STATUS_CHIP[status]
@@ -67,10 +77,16 @@ export function KnowledgeBaseTile({
                 {summary.processing} being processed
               </li>
             )}
-            {summary.waiting > 0 && (
+            {summary.retrying > 0 && (
               <li className="flex items-center gap-2 text-text-secondary">
-                <StatusDot health="warn" label="Waiting" />
-                {summary.waiting} waiting for your approval
+                <StatusDot health="warn" label="Retrying" />
+                {summary.retrying} retrying after an error
+              </li>
+            )}
+            {summary.needsApproval > 0 && (
+              <li className="flex items-center gap-2 text-text-secondary">
+                <StatusDot health="warn" label="Needs approval" />
+                {summary.needsApproval} waiting for your approval
               </li>
             )}
             {summary.failed > 0 && (
@@ -85,7 +101,7 @@ export function KnowledgeBaseTile({
                 {summary.switchedOff} switched off
               </li>
             )}
-            {summary.processing + summary.waiting + summary.failed === 0 && (
+            {summary.processing + summary.retrying + summary.needsApproval + summary.failed === 0 && (
               <li className="flex items-center gap-2 text-text-secondary">
                 <StatusDot health="ok" label="Up to date" />
                 Everything is up to date
@@ -100,11 +116,11 @@ export function KnowledgeBaseTile({
 
 export function RecentDocumentsTile({
   files,
-  processingPaths,
+  jobs,
   loading,
 }: {
   files: StoredFileInfo[]
-  processingPaths: ReadonlySet<string>
+  jobs: ActiveJobs
   loading: boolean
 }) {
   const recent = recentUploads(files)
@@ -140,7 +156,7 @@ export function RecentDocumentsTile({
                     .join(' · ')}
                 </p>
               </div>
-              <FileStatusChip status={fileStatus(f, processingPaths)} />
+              <FileStatusChip status={fileStatus(f, jobs)} detail={jobs.get(f.source)?.error} />
             </li>
           ))}
         </ul>

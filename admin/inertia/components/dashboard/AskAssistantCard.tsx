@@ -60,7 +60,7 @@ export default function AskAssistantCard({
               device. It needs a one-time setup to download an AI model.
             </p>
             <Link
-              href="/easy-setup"
+              href="/setup"
               className="mt-4 inline-flex items-center gap-2 rounded-lg bg-desert-green px-4 py-2 text-sm font-medium text-white hover:bg-desert-green-dark"
             >
               Start setup

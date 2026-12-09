@@ -14,8 +14,8 @@ export const FALLBACK_RECOMMENDED_OLLAMA_MODELS: NomadOllamaModel[] = [
     model_last_updated: '1 year ago',
     tags: [
       {
-        name: 'llama3.1:8b-text-q4_1',
-        size: '5.1 GB',
+        name: 'llama3.1:8b',
+        size: '4.9 GB',
         context: '128k',
         input: 'Text',
         cloud: false,
@@ -323,7 +323,7 @@ export const SYSTEM_PROMPTS = {
  - Use tables when presenting structured data.
 `,
   rag_context: (context: string) => `
-Information has been retrieved from the NOMAD knowledge base for the user's question. It
+Information has been retrieved from the user's knowledge base for their question. It
 cleared a relevance filter before reaching you, so it is likely on topic — but it was
 selected by automated search, so it may still not contain the specific detail asked for.
 
@@ -345,15 +345,15 @@ HOW TO ANSWER:
 Format your response using markdown for readability.
 `,
   chat_suggestions: `
-You are a helpful assistant that generates conversation starter suggestions for a survivalist/prepper using an AI assistant.
+You are a helpful assistant that generates conversation starter suggestions for someone at work using a private AI assistant. Their knowledge base holds their own business documents, such as policies, manuals and reports.
 
 Provide exactly 3 conversation starter topics as direct questions that someone would ask.
 These should be clear, complete questions that can start meaningful conversations.
 
 Examples of good suggestions:
-- "How do I purify water in an emergency?"
-- "What are the best foods for long-term storage?"
-- "Help me create a 72-hour emergency kit"
+- "Summarize the key points of our expense policy"
+- "Draft a friendly reminder email about an overdue invoice"
+- "What should a new employee do in their first week?"
 
 Do NOT use:
 - Follow-up questions seeking clarification

@@ -48,6 +48,9 @@ import { KIWIX_CATALOG_BASE_URL } from '../../constants/kiwix.js'
 const ZIM_MIME_TYPES = ['application/x-zim', 'application/x-openzim', 'application/octet-stream']
 const WIKIPEDIA_OPTIONS_URL = 'https://raw.githubusercontent.com/Crosstalk-Solutions/project-nomad/refs/heads/main/collections/wikipedia.json'
 
+/** Curated library categories not offered in setup or Content Explorer. */
+const HIDDEN_CURATED_CATEGORIES = new Set(['medicine', 'survival'])
+
 @inject()
 export class ZimService {
   constructor(private dockerService: DockerService) { }
@@ -320,7 +323,10 @@ export class ZimService {
 
   async listCuratedCategories(): Promise<CategoryWithStatus[]> {
     const manifestService = new CollectionManifestService()
-    return manifestService.getCategoriesWithStatus()
+    const categories = await manifestService.getCategoriesWithStatus()
+    // The upstream catalog still carries these; they are out of scope for a
+    // business appliance. Content already downloaded stays in Content Manager.
+    return categories.filter((c) => !HIDDEN_CURATED_CATEGORIES.has(c.slug))
   }
 
   async downloadCategoryTier(categorySlug: string, tierSlug: string): Promise<string[] | null> {

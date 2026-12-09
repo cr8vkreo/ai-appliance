@@ -65,6 +65,11 @@ const ActiveEmbedJobs = ({ withHeader = false }: ActiveEmbedJobsProps) => {
                     </span>
                   )}
                 </div>
+                {job.error && (
+                  <p className="mb-2 text-sm text-amber-700 dark:text-amber-400">
+                    Trying again automatically. Last error: {job.error}
+                  </p>
+                )}
                 <HorizontalBarChart
                   items={[
                     {

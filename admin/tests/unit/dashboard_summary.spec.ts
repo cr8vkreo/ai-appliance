@@ -2,6 +2,7 @@ import * as assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
+  activeJobsByPath,
   fileStatus,
   percent,
   recentUploads,
@@ -25,18 +26,25 @@ function file(partial: Partial<StoredFileInfo> & { source: string }): StoredFile
 
 test('a file with a running job reads as processing even while its state is pending_decision', () => {
   const f = file({ source: '/zim/a.zim', state: 'pending_decision' })
-  assert.equal(fileStatus(f, new Set(['/zim/a.zim'])), 'processing')
-  assert.equal(fileStatus(f, new Set()), 'waiting')
+  assert.equal(fileStatus(f, new Map([['/zim/a.zim', {}]])), 'processing')
+  assert.equal(fileStatus(f, new Map()), 'needs_approval')
 })
 
-test('stalled and failed both surface as failed; browse_only as not indexed; no state as waiting', () => {
-  assert.equal(fileStatus(file({ source: 'x', state: 'stalled' }), new Set()), 'failed')
-  assert.equal(fileStatus(file({ source: 'x', state: 'failed' }), new Set()), 'failed')
-  assert.equal(fileStatus(file({ source: 'x', state: 'browse_only' }), new Set()), 'not_indexed')
-  assert.equal(fileStatus(file({ source: 'x', state: null }), new Set()), 'waiting')
+test('a job that hit an error reads as retrying, not processing or waiting', () => {
+  const f = file({ source: 'u/a.pdf', state: null })
+  const jobs = activeJobsByPath([{ filePath: 'u/a.pdf', error: 'Ollama service not ready yet' }])
+  assert.equal(fileStatus(f, jobs), 'retrying')
 })
 
-test('summary separates searchable, switched-off, processing, waiting and failed files', () => {
+test('stalled and failed surface as failed; browse_only as not indexed; no state as queued', () => {
+  const none = new Map()
+  assert.equal(fileStatus(file({ source: 'x', state: 'stalled' }), none), 'failed')
+  assert.equal(fileStatus(file({ source: 'x', state: 'failed' }), none), 'failed')
+  assert.equal(fileStatus(file({ source: 'x', state: 'browse_only' }), none), 'not_indexed')
+  assert.equal(fileStatus(file({ source: 'x', state: null }), none), 'queued')
+})
+
+test('summary separates searchable, switched-off, processing, retrying, approval and failed files', () => {
   const files = [
     file({ source: 'docs/a.md' }),
     file({ source: 'uploads/b.pdf', isUserUpload: true }),
@@ -44,21 +52,26 @@ test('summary separates searchable, switched-off, processing, waiting and failed
     file({ source: 'zim/d.zim', state: 'pending_decision' }),
     file({ source: 'zim/e.zim', state: 'pending_decision' }),
     file({ source: 'uploads/f.pdf', isUserUpload: true, state: 'failed' }),
+    file({ source: 'uploads/g.pdf', isUserUpload: true, state: null }),
   ]
-  const summary = summarizeKnowledgeBase(files, [{ filePath: 'zim/e.zim' }])
+  const summary = summarizeKnowledgeBase(files, [
+    { filePath: 'zim/e.zim' },
+    { filePath: 'uploads/g.pdf', error: 'connect ECONNREFUSED' },
+  ])
   assert.deepEqual(summary, {
     searchable: 2,
     switchedOff: 1,
     processing: 1,
-    waiting: 1,
+    retrying: 1,
+    needsApproval: 1,
     failed: 1,
-    documents: 3,
+    documents: 4,
   })
 })
 
-test('a running job for a file not yet listed still counts as processing', () => {
-  const summary = summarizeKnowledgeBase([], [{ filePath: 'uploads/new.pdf' }])
-  assert.equal(summary.processing, 1)
+test('a running job for a file not yet listed still counts', () => {
+  assert.equal(summarizeKnowledgeBase([], [{ filePath: 'uploads/new.pdf' }]).processing, 1)
+  assert.equal(summarizeKnowledgeBase([], [{ filePath: 'uploads/new.pdf', error: 'x' }]).retrying, 1)
 })
 
 test('recent uploads are user uploads only, newest first, undated last, capped', () => {

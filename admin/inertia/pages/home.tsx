@@ -16,7 +16,7 @@ import { useUpdateAvailable } from '~/hooks/useUpdateAvailable'
 import { useSystemSetting } from '~/hooks/useSystemSetting'
 import { useSystemInfo } from '~/hooks/useSystemInfo'
 import useEmbedJobs from '~/hooks/useEmbedJobs'
-import { recentUploads, summarizeKnowledgeBase } from '~/lib/dashboard_summary'
+import { activeJobsByPath, recentUploads, summarizeKnowledgeBase } from '~/lib/dashboard_summary'
 import { getServiceLink } from '~/lib/navigation'
 import api from '~/lib/api'
 import { BRAND } from '~/lib/brand'
@@ -77,10 +77,7 @@ export default function Home(props: { system: { services: ServiceSlim[] } }) {
   })
   const { data: systemInfo } = useSystemInfo({ enabled: true })
 
-  const processingPaths = useMemo(
-    () => new Set(embedJobs.map((j) => j.filePath)),
-    [embedJobs]
-  )
+  const activeJobs = useMemo(() => activeJobsByPath(embedJobs), [embedJobs])
   const summary = useMemo(
     () => (aiInstalled ? summarizeKnowledgeBase(storedFiles, embedJobs) : null),
     [aiInstalled, storedFiles, embedJobs]
@@ -135,7 +132,7 @@ export default function Home(props: { system: { services: ServiceSlim[] } }) {
               Finish setting up your appliance: choose an AI model and add content.
             </p>
             <Link
-              href="/easy-setup"
+              href="/setup"
               className="rounded-lg bg-desert-green px-3 py-1.5 text-sm font-medium text-white hover:bg-desert-green-dark"
             >
               Continue setup
@@ -170,7 +167,7 @@ export default function Home(props: { system: { services: ServiceSlim[] } }) {
               />
               <RecentDocumentsTile
                 files={storedFiles}
-                processingPaths={processingPaths}
+                jobs={activeJobs}
                 loading={filesLoading}
               />
             </>

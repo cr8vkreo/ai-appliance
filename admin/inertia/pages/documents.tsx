@@ -8,7 +8,7 @@ import { FileStatusChip } from '~/components/dashboard/KnowledgeTiles'
 import { timeAgo } from '~/components/dashboard/DashboardTile'
 import useEmbedJobs from '~/hooks/useEmbedJobs'
 import useServiceInstalledStatus from '~/hooks/useServiceInstalledStatus'
-import { fileStatus, recentUploads } from '~/lib/dashboard_summary'
+import { activeJobsByPath, fileStatus, recentUploads } from '~/lib/dashboard_summary'
 import { formatBytes } from '~/lib/util'
 import api from '~/lib/api'
 import { SERVICE_NAMES } from '../../constants/service_names'
@@ -29,7 +29,7 @@ export default function Documents() {
     enabled,
   })
   const { data: embedJobs = [] } = useEmbedJobs({ enabled })
-  const processingPaths = useMemo(() => new Set(embedJobs.map((j) => j.filePath)), [embedJobs])
+  const activeJobs = useMemo(() => activeJobsByPath(embedJobs), [embedJobs])
 
   const documents = useMemo(() => {
     const all = recentUploads(storedFiles, Number.MAX_SAFE_INTEGER)
@@ -65,7 +65,7 @@ export default function Documents() {
         {!aiAssistant.loading && !enabled ? (
           <div className="rounded-xl border border-border-subtle bg-surface-primary p-6 text-sm text-text-secondary">
             Documents are read by the AI Assistant, which is not set up yet.{' '}
-            <Link href="/easy-setup" className="font-medium text-desert-green hover:underline">
+            <Link href="/setup" className="font-medium text-desert-green hover:underline">
               Set it up
             </Link>{' '}
             to start uploading.
@@ -123,7 +123,7 @@ export default function Documents() {
                         {timeAgo(f.uploadedAt) || '—'}
                       </td>
                       <td className="px-4 py-3">
-                        <FileStatusChip status={fileStatus(f, processingPaths)} />
+                        <FileStatusChip status={fileStatus(f, activeJobs)} detail={activeJobs.get(f.source)?.error} />
                       </td>
                       <td className="px-4 py-3 text-right">
                         <a

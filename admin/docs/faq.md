@@ -36,7 +36,13 @@ Add them on the **[Knowledge Base](/knowledge-base)** page and make sure **Use m
 PDF, Word (.docx), text, Markdown, RTF, EPUB and pictures. Scanned documents and photos are read with text recognition. Each upload can be up to 100 MB.
 
 ### My upload says it's still processing
-Large documents take a while, longer without a graphics card. Check the status on the **[Documents](/documents)** page. If nothing moves for a long time:
+Large documents take a while, longer without a graphics card. Check the status on the **[Documents](/documents)** page:
+
+- **Queued**: waiting its turn.
+- **Retrying**: it ran into a problem and tries again every minute. Hover over the label to see why; "not ready" usually means the AI engine is still installing.
+- **Failed**: it gave up. Remove the document and add it again.
+
+If nothing moves for a long time:
 1. Make sure the AI Assistant is running in **[Settings → Apps](/supply-depot)**.
 2. Try a small document to confirm processing works.
 3. Look at **Settings → System** for errors.
@@ -58,6 +64,9 @@ A graphics card was found on the machine but the AI can't use it. Click **Fix: R
 
 ### The AI Assistant page says the AI isn't installed
 Install the **AI Assistant** from **[Settings → Apps](/supply-depot)** and wait for it to finish.
+
+### The AI's answers seem to use outdated or missing information
+If documents were changed outside the appliance, use **Sync Storage** on the **[Knowledge Base](/knowledge-base)** page. As a last resort, **[Settings → Advanced](/settings/advanced)** has *Re-embed All* and *Reset & Rebuild*, which rebuild the AI's whole search index. They can take hours on a large library.
 
 ---
 

@@ -19,7 +19,7 @@ export default function AiSetupRequired() {
             icon={IconSparkles}
             title="Run setup"
             description="A short guided setup that installs the AI engine and a recommended model."
-            href="/easy-setup"
+            href="/setup"
           />
           <ActionCard
             icon={IconBox}
