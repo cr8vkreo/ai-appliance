@@ -1,6 +1,6 @@
 
 /**
- * Normalize a user-supplied custom app URL. Accepts a bare host ("jellyfin.lan",
+ * Normalize a user-supplied custom app URL. Accepts a bare host ("pdf.lan",
  * "10.0.0.5:8096") or a full URL; when no scheme is present, http:// is prepended
  * (LAN resources are usually plain HTTP). Returns the normalized href, or null when
  * the input is empty (clears the override) or not a valid http(s) URL. Restricting to

@@ -6,7 +6,6 @@
 | The routes file is used for defining the HTTP routes.
 |
 */
-import BenchmarkController from '#controllers/benchmark_controller'
 import ChatsController from '#controllers/chats_controller'
 import DocsController from '#controllers/docs_controller'
 import DownloadsController from '#controllers/downloads_controller'
@@ -20,7 +19,6 @@ import SettingsController from '#controllers/settings_controller'
 import SupplyDepotController from '#controllers/supply_depot_controller'
 import SystemController from '#controllers/system_controller'
 import CollectionUpdatesController from '#controllers/collection_updates_controller'
-import CreatorPacksController from '#controllers/creator_packs_controller'
 import ZimController from '#controllers/zim_controller'
 import router from '@adonisjs/core/services/router'
 import transmit from '@adonisjs/transmit/services/main'
@@ -74,7 +72,6 @@ import {
   addMessageSchema,
 } from '#validators/chat'
 import { downloadJobsByFiletypeSchema, modelNameSchema } from '#validators/download'
-import { runBenchmarkValidator, submitBenchmarkValidator } from '#validators/benchmark'
 import { healthResponse, errorResponse } from '#validators/responses/common'
 import {
   chatSessionResponse,
@@ -136,9 +133,6 @@ router
     router.get('/update', [SettingsController, 'update'])
     router.get('/zim', [SettingsController, 'zim'])
     router.get('/zim/remote-explorer', [SettingsController, 'zimRemote'])
-    router.get('/creator-packs', [SettingsController, 'creatorPacks'])
-    router.get('/benchmark', [SettingsController, 'benchmark'])
-    router.get('/support', [SettingsController, 'support'])
     router.get('/advanced', [SettingsController, 'advanced'])
   })
   .prefix('/settings')
@@ -665,79 +659,3 @@ router
     })
   })
   .prefix('/api/zim')
-
-router
-  .group(() => {
-    documented(router.get('/', [CreatorPacksController, 'index']), {
-      summary: 'List creator packs',
-      tags: ['creator-packs'],
-    })
-    documented(router.post('/:id/install', [CreatorPacksController, 'install']), {
-      summary: 'Install a creator pack',
-      tags: ['creator-packs'],
-    })
-    documented(router.delete('/:id', [CreatorPacksController, 'uninstall']), {
-      summary: 'Uninstall a creator pack',
-      tags: ['creator-packs'],
-    })
-  })
-  .prefix('/api/creator-packs')
-
-router
-  .group(() => {
-    documented(router.post('/run', [BenchmarkController, 'run']), {
-      summary: 'Run a benchmark',
-      tags: ['benchmark'],
-      request: runBenchmarkValidator,
-    })
-    documented(router.post('/run/system', [BenchmarkController, 'runSystem']), {
-      summary: 'Run a system benchmark',
-      tags: ['benchmark'],
-    })
-    documented(router.post('/run/ai', [BenchmarkController, 'runAI']), {
-      summary: 'Run an AI benchmark',
-      tags: ['benchmark'],
-    })
-    documented(router.get('/results', [BenchmarkController, 'results']), {
-      summary: 'List benchmark results',
-      tags: ['benchmark'],
-    })
-    documented(router.get('/results/latest', [BenchmarkController, 'latest']), {
-      summary: 'Get the latest benchmark result',
-      tags: ['benchmark'],
-    })
-    documented(router.get('/results/:id', [BenchmarkController, 'show']), {
-      summary: 'Get a benchmark result',
-      tags: ['benchmark'],
-    })
-    documented(router.post('/submit', [BenchmarkController, 'submit']), {
-      summary: 'Submit a benchmark result',
-      tags: ['benchmark'],
-      request: submitBenchmarkValidator,
-    })
-    documented(router.post('/builder-tag', [BenchmarkController, 'updateBuilderTag']), {
-      summary: 'Update the builder tag',
-      tags: ['benchmark'],
-    })
-    documented(router.get('/comparison', [BenchmarkController, 'comparison']), {
-      summary: 'Get benchmark comparison data',
-      tags: ['benchmark'],
-    })
-    documented(router.get('/status', [BenchmarkController, 'status']), {
-      summary: 'Get benchmark status',
-      tags: ['benchmark'],
-    })
-    documented(router.get('/rerun-banner', [BenchmarkController, 'rerunBanner']), {
-      summary: 'Get the benchmark rerun banner state',
-      tags: ['benchmark'],
-    })
-    documented(router.get('/settings', [BenchmarkController, 'settings']), {
-      summary: 'Get benchmark settings',
-      tags: ['benchmark'],
-    })
-    documented(router.post('/settings', [BenchmarkController, 'updateSettings']), {
-      summary: 'Update benchmark settings',
-      tags: ['benchmark'],
-    })
-  })
-  .prefix('/api/benchmark')

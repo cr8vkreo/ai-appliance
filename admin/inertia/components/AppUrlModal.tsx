@@ -18,7 +18,7 @@ interface AppUrlModalProps {
 
 /**
  * Set or clear an app's custom launch URL — used when the instance sits behind a reverse proxy or
- * local DNS (e.g. https://jellyfin.myhomelab.net). Leaving the field empty clears the override and
+ * local DNS (e.g. https://pdf.mycompany.lan). Leaving the field empty clears the override and
  * reverts to the default host + port link. Works for both curated and custom apps.
  */
 export default function AppUrlModal({ open, service, onClose, onSaved, showError }: AppUrlModalProps) {
@@ -78,7 +78,7 @@ export default function AppUrlModal({ open, service, onClose, onSaved, showError
             <Input
               name="customUrl"
               label="Custom URL"
-              placeholder="http://jellyfin.myhomelab.net"
+              placeholder="http://pdf.mycompany.lan"
               maxLength={255}
               value={value}
               onChange={(e) => setValue(e.target.value)}
@@ -93,8 +93,8 @@ export default function AppUrlModal({ open, service, onClose, onSaved, showError
           </div>
           {isInvalid ? (
             <p className="mt-1.5 text-xs text-red-500">
-              Enter a valid http(s) address (e.g. https://jellyfin.myhomelab.net). A bare host like
-              "jellyfin.lan" becomes http://jellyfin.lan.
+              Enter a valid http(s) address (e.g. https://pdf.mycompany.lan). A bare host like
+              "pdf.lan" becomes http://pdf.lan.
             </p>
           ) : (
             <>

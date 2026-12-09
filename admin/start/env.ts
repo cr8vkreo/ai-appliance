@@ -65,15 +65,11 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   /*
   |----------------------------------------------------------
-  | Creator Packs (gated content downloads)
+  | Upstream hosted-content key (legacy)
   |----------------------------------------------------------
-  | CREATOR_PACKS_APP_KEY is the shared bearer key the entitlement Worker
-  | requires; official release builds inject it at build time (it is NOT
-  | committed to source). When unset, pack installs fail with a clear
-  | "not configured" error and the rest of the app is unaffected.
-  | CREATOR_PACKS_WORKER_BASE overrides the default Worker origin (e.g. to
-  | point at a branded packs.projectnomad.us domain later).
+  | Bearer key upstream official builds use for Crosstalk-hosted gated
+  | catalog downloads (see app/utils/hosted_content_auth.ts). Our builds
+  | leave it unset. Revisit when the catalog source moves in Phase 7.
   */
   CREATOR_PACKS_APP_KEY: Env.schema.string.optional(),
-  CREATOR_PACKS_WORKER_BASE: Env.schema.string.optional(),
 })

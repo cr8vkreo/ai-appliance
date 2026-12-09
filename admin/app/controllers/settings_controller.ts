@@ -1,5 +1,4 @@
 import KVStore from '#models/kv_store'
-import { BenchmarkService } from '#services/benchmark_service'
 import { ContextWindowService } from '#services/context_window_service'
 import { OllamaService } from '#services/ollama_service'
 import { SystemService } from '#services/system_service'
@@ -16,7 +15,6 @@ import { RAG_MIN_FINAL_SCORE } from '../../constants/ollama.js'
 export default class SettingsController {
   constructor(
     private systemService: SystemService,
-    private benchmarkService: BenchmarkService,
     private ollamaService: OllamaService,
     private contextWindowService: ContextWindowService
   ) {}
@@ -41,10 +39,6 @@ export default class SettingsController {
 
   async legal({ inertia }: HttpContext) {
     return inertia.render('settings/legal')
-  }
-
-  async support({ inertia }: HttpContext) {
-    return inertia.render('settings/support')
   }
 
   async models({ inertia }: HttpContext) {
@@ -122,22 +116,6 @@ export default class SettingsController {
 
   async zimRemote({ inertia }: HttpContext) {
     return inertia.render('settings/zim/remote-explorer')
-  }
-
-  async creatorPacks({ inertia }: HttpContext) {
-    return inertia.render('settings/creator-packs')
-  }
-
-  async benchmark({ inertia }: HttpContext) {
-    const latestResult = await this.benchmarkService.getLatestResult()
-    const status = this.benchmarkService.getStatus()
-    return inertia.render('settings/benchmark', {
-      benchmark: {
-        latestResult,
-        status: status.status,
-        currentBenchmarkId: status.benchmarkId,
-      },
-    })
   }
 
   async advanced({ inertia }: HttpContext) {

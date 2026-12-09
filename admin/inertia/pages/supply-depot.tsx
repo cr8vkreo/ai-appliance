@@ -45,7 +45,6 @@ import { getServiceLink } from '~/lib/navigation'
 import { getSupplyDepotDocLink } from '../../constants/supply_depot_docs'
 import api from '~/lib/api'
 import { toTitleCase } from '../../app/utils/misc'
-import { SERVICE_NAMES } from '../../constants/service_names'
 
 function extractTag(containerImage: string): string {
   if (!containerImage) return ''
@@ -175,6 +174,15 @@ export default function SupplyDepotPage(props: { system: { services: ServiceSlim
   }, [modal])
 
   // ── Filtering ─────────────────────────────────────────────────────────────
+  // Only offer a category filter when something is in it, so a short catalog
+  // doesn't show a row of filters that lead to empty lists.
+  const visibleCategories = CATEGORIES.filter(
+    (cat) =>
+      cat.id === 'all' ||
+      cat.id === 'installed' ||
+      props.system.services.some((s) => s.category === cat.id)
+  )
+
   const filteredServices = props.system.services.filter((s) => {
     if (activeCategory === 'installed' && !s.installed) return false
     if (activeCategory !== 'all' && activeCategory !== 'installed') {
@@ -194,12 +202,6 @@ export default function SupplyDepotPage(props: { system: { services: ServiceSlim
 
   const installedServices = filteredServices.filter((s) => s.installed)
   const availableServices = filteredServices.filter((s) => !s.installed)
-
-  // Whether the new Kolibri (Gen 2) install exists — gates the "Migrate content to Gen 2" action on
-  // the legacy Kolibri card. Computed from the full (unfiltered) list so a search filter can't hide it.
-  const educationGen2Installed = props.system.services.some(
-    (s) => s.service_name === SERVICE_NAMES.KOLIBRI_GEN2 && s.installed
-  )
 
   // ── Actions ───────────────────────────────────────────────────────────────
   async function handleInstall(service: ServiceSlim) {
@@ -397,11 +399,11 @@ export default function SupplyDepotPage(props: { system: { services: ServiceSlim
               <IconBox className="text-white opacity-90 flex-shrink-0" size={28} />
               <div>
                 <h1 className="text-2xl font-bold text-white uppercase tracking-wide leading-tight">
-                  Supply Depot
+                  Optional Apps
                 </h1>
                 <p className="text-sm text-white/70 mt-1 max-w-xl">
-                  Browse and install curated apps, or add your own custom apps by providing a Docker
-                  image.
+                  Extra tools you can install or remove at any time. They run separately, so they
+                  never affect the AI Assistant or your documents.
                 </p>
               </div>
             </div>
@@ -446,7 +448,7 @@ export default function SupplyDepotPage(props: { system: { services: ServiceSlim
 
             {/* Category filters */}
             <div className="flex flex-wrap gap-2">
-              {CATEGORIES.map((cat) => (
+              {visibleCategories.map((cat) => (
                 <button
                   key={cat.id}
                   onClick={() => setActiveCategory(cat.id)}
@@ -502,8 +504,6 @@ export default function SupplyDepotPage(props: { system: { services: ServiceSlim
                       }
                       autoUpdateMasterEnabled={appAutoUpdateMasterEnabled}
                       onToggleAutoUpdate={(enabled) => handleToggleAutoUpdate(service, enabled)}
-                      migrationInstructionsHref={(service.service_name.startsWith(SERVICE_NAMES.KOLIBRI) && educationGen2Installed) ? getSupplyDepotDocLink(SERVICE_NAMES.KOLIBRI) || undefined : undefined}
-                      migrationInstructionsText={(service.service_name === SERVICE_NAMES.KOLIBRI) ? 'How to migrate content to Gen 2' : "How to migrate content from Gen 1"}
                     />
                   ))}
                 </div>

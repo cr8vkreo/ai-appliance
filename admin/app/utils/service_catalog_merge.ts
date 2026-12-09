@@ -105,7 +105,7 @@ export function mergeContainerConfigPreservingHostPorts<T extends string | null>
  *
  * `ui_location` is one of `"8090"`, `"https:8480"`, or a path like `"/chat"`. Only
  * the first two forms carry a port, and only those are rewritten. The catalog's
- * scheme is always taken, so a catalog change like Vaultwarden moving to `https:`
+ * scheme is always taken, so a catalog change like an app moving to `https:`
  * still reaches an install running on an alternate port.
  *
  * `mergedConfig` must be the container_config this sync is about to WRITE, meaning

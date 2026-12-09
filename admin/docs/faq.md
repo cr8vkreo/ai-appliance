@@ -73,19 +73,13 @@ Start with essentials and add more as needed.
 
 You can also use the **Content Explorer** to browse all available ZIM content beyond Wikipedia.
 
-### How do I add more educational courses?
-1. Open **Kolibri**
-2. Sign in as an admin
-3. Go to **Device → Channels**
-4. Browse and import available channels
-
 ### How current is the content?
 Content is as current as when it was last downloaded. Wikipedia snapshots are typically updated monthly. Check the file names or descriptions for dates.
 
 ### Can I add my own files?
 Yes — with the Knowledge Base. Upload PDFs, text files, and other documents to the [Knowledge Base](/knowledge-base), and the AI can reference them when answering your questions. This uses semantic search to find relevant information from your uploaded files.
 
-For Kiwix content, NOMAD uses standard ZIM files. For educational content, Kolibri uses its own channel format.
+For Kiwix content, NOMAD uses standard ZIM files.
 
 ### What are curated collection tiers?
 When selecting content in the Easy Setup wizard or Content Explorer, collections are organized into three tiers:
@@ -104,7 +98,7 @@ This helps you balance content coverage against storage usage.
 2. Type your question or request
 3. The AI responds in conversational style
 
-The AI must be installed first — enable it during Easy Setup or install it from the [Supply Depot](/supply-depot) page.
+The AI must be installed first — enable it during Easy Setup or install it from the [Apps page](/supply-depot) page.
 
 ### How do I upload documents to the Knowledge Base?
 1. Go to **[Knowledge Base →](/knowledge-base)**
@@ -115,11 +109,6 @@ The AI must be installed first — enable it during Easy Setup or install it fro
 You can also remove documents from the Knowledge Base when they're no longer needed.
 
 NOMAD documentation is automatically added to the Knowledge Base when the AI Assistant is installed.
-
-### What is the System Benchmark?
-The System Benchmark tests your hardware performance and generates a NOMAD Score — a weighted composite of CPU, memory, disk, and AI performance. You can create a Builder Tag (a NOMAD-themed identity like "Tactical-Llama-1234") and share your results with the [community leaderboard](https://benchmark.projectnomad.us).
-
-Go to **[System Benchmark →](/settings/benchmark)** to run one.
 
 ### What is the Early Access Channel?
 The Early Access Channel lets you opt in to receive release candidate builds with the latest features and improvements before they hit stable releases. You can enable or disable it from **Settings → Check for Updates**. Early access builds may contain bugs — if you prefer stability, stay on the stable channel.
@@ -135,14 +124,14 @@ The Early Access Channel lets you opt in to receive release candidate builds wit
 2. Refresh the page (Ctrl+R or Cmd+R)
 3. Go back to the Command Center and try again
 4. Check Settings → System to see if the service is running
-5. Try restarting the service (Stop, then Start in the Supply Depot)
+5. Try restarting the service (Stop, then Start on the Apps page)
 
 ### ERROR: Failed to load the XML library file '/data/kiwix-library.xml'
 
 This usually means the Information Library service started before its Kiwix library index was fully initialized.
 
 Try this recovery flow:
-1. Go to **[Supply Depot](/supply-depot)**
+1. Go to **[Apps page](/supply-depot)**
 2. Stop **Information Library (Kiwix)**
 3. Wait 10-15 seconds, then start it again
 4. If the error persists, run **Force Reinstall** for Information Library from the same page
@@ -163,18 +152,18 @@ NOMAD automatically detects NVIDIA GPUs when the NVIDIA Container Toolkit is ins
 
 1. **Install an NVIDIA GPU** in your server (if not already present)
 2. **Install the NVIDIA Container Toolkit** on the host — follow the [official installation guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
-3. **Reinstall the AI Assistant** — Go to [Supply Depot](/supply-depot), find AI Assistant, and click **Force Reinstall**
+3. **Reinstall the AI Assistant** — Go to [Apps page](/supply-depot), find AI Assistant, and click **Force Reinstall**
 
 NOMAD will detect the GPU during installation and configure the AI to use it automatically. You'll see "NVIDIA container runtime detected" in the installation progress.
 
-**Tip:** Run a [System Benchmark](/settings/benchmark) before and after to see the difference. GPU-accelerated systems typically see 100+ tokens per second vs 10-15 on CPU only.
+**Tip:** GPU-accelerated systems typically see 100+ tokens per second vs 10-15 on CPU only.
 
 ### I added/changed my GPU but AI is still slow
 
 When you add or swap a GPU, NOMAD needs to reconfigure the AI container to use it:
 
 1. Make sure the **NVIDIA Container Toolkit** is installed on the host
-2. Go to **[Supply Depot](/supply-depot)**
+2. Go to **[Apps page](/supply-depot)**
 3. Find the **AI Assistant** and click **Force Reinstall**
 
 Force Reinstall recreates the AI container with GPU support enabled. Without this step, the AI continues to run on CPU only.
@@ -186,7 +175,7 @@ NOMAD checks whether your GPU is actually accessible inside the AI container. If
 ### AI Chat not available
 
 The AI Chat page requires the AI Assistant to be installed first:
-1. Go to **[Supply Depot](/supply-depot)**
+1. Go to **[Apps page](/supply-depot)**
 2. Install the **AI Assistant**
 3. Wait for the installation to complete
 4. The AI Chat will then be accessible from the home screen or [Chat](/chat)
@@ -194,26 +183,17 @@ The AI Chat page requires the AI Assistant to be installed first:
 ### Knowledge Base upload stuck
 
 If a document upload appears stuck in the Knowledge Base:
-1. Check that the AI Assistant is running in **Settings → Supply Depot**
+1. Check that the AI Assistant is running in **Settings → Apps**
 2. Large documents take time to process — wait a few minutes
 3. Try uploading a smaller document to verify the system is working
 4. Check **Settings → System** for any error messages
-
-### Benchmark won't submit to leaderboard
-
-To share results with the community leaderboard:
-- You must run a **Full Benchmark** (not System Only or AI Only)
-- The benchmark must include AI results (AI Assistant must be installed and working)
-- Your score must be higher than any previous submission from the same hardware
-
-If submission fails, check the error message for details.
 
 ### "Service unavailable" or connection errors
 
 The service might still be starting up. Wait 1-2 minutes and try again.
 
 If the problem persists:
-1. Go to **Settings → Supply Depot**
+1. Go to **Settings → Apps**
 2. Find the problematic service
 3. Click **Restart**
 4. Wait 30 seconds, then try again
@@ -233,12 +213,6 @@ If you can't access the Command Center at all:
 3. Try accessing directly via the server's IP address
 4. Check server logs if you have console access
 
-### I forgot my Kolibri password
-
-Kolibri passwords are managed separately:
-1. If you're an admin, you can reset user passwords in Kolibri's user management
-2. If you forgot the admin password, you may need to reset it via command line (contact your administrator)
-
 ---
 
 ## Updates and Maintenance
@@ -257,7 +231,7 @@ Yes, while you have internet access. Updates include:
 - Performance enhancements
 
 ### Can NOMAD update itself automatically?
-Yes. NOMAD can keep its software, its installed apps, and its content current on its own. Automatic updates are **opt-in and off by default** — you turn on what you want from **Settings → Updates** (and, for apps, a per-app toggle in the Supply Depot). They only run inside a time window you choose, after safety checks, and never apply major version jumps automatically. See the **[Updates guide](/docs/updates)** for a full walkthrough.
+Yes. NOMAD can keep its software, its installed apps, and its content current on its own. Automatic updates are **opt-in and off by default** — you turn on what you want from **Settings → Updates** (and, for apps, a per-app toggle on the Apps page). They only run inside a time window you choose, after safety checks, and never apply major version jumps automatically. See the **[Updates guide](/docs/updates)** for a full walkthrough.
 
 ### How do I update content (Wikipedia, etc.)?
 Content updates are separate from software updates:

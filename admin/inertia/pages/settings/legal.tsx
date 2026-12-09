@@ -48,29 +48,24 @@ export default function LegalPage() {
                 <a href="https://kiwix.org" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://kiwix.org</a>
               </li>
               <li>
-                <strong>Kolibri</strong> - Offline learning platform by Learning Equality (MIT License)
-                <br />
-                <a href="https://learningequality.org/kolibri" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://learningequality.org/kolibri</a>
-              </li>
-              <li>
                 <strong>Ollama</strong> - Local large language model runtime (MIT License)
                 <br />
                 <a href="https://ollama.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://ollama.com</a>
               </li>
               <li>
-                <strong>CyberChef</strong> - Data analysis and encoding toolkit by GCHQ (Apache 2.0 License)
-                <br />
-                <a href="https://github.com/gchq/CyberChef" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://github.com/gchq/CyberChef</a>
-              </li>
-              <li>
-                <strong>FlatNotes</strong> - Self-hosted note-taking application (MIT License)
-                <br />
-                <a href="https://github.com/dullage/flatnotes" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://github.com/dullage/flatnotes</a>
-              </li>
-              <li>
                 <strong>Qdrant</strong> - Vector search engine for AI knowledge base (Apache 2.0 License)
                 <br />
                 <a href="https://github.com/qdrant/qdrant" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://github.com/qdrant/qdrant</a>
+              </li>
+              <li>
+                <strong>Stirling PDF</strong> - Optional PDF toolkit by Stirling-Tools (MIT License)
+                <br />
+                <a href="https://github.com/Stirling-Tools/Stirling-PDF" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://github.com/Stirling-Tools/Stirling-PDF</a>
+              </li>
+              <li>
+                <strong>File Browser</strong> - Optional web file manager (Apache 2.0 License)
+                <br />
+                <a href="https://github.com/filebrowser/filebrowser" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://github.com/filebrowser/filebrowser</a>
               </li>
             </ul>
           </section>

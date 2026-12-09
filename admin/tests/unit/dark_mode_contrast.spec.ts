@@ -3,10 +3,6 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 
 const css = await readFile(new URL('../../inertia/css/app.css', import.meta.url), 'utf8')
-const builderTagSelector = await readFile(
-  new URL('../../inertia/components/BuilderTagSelector.tsx', import.meta.url),
-  'utf8'
-)
 
 const darkTheme = css.match(/\[data-theme="dark"\]\s*\{(?<tokens>[\s\S]*?)\n\}/)?.groups?.tokens
 
@@ -76,17 +72,5 @@ test('dark accent text clears WCAG AA without changing the accent background', (
   assert.ok(
     contrast('#ffffff', token('--color-desert-green')) >= 4.5,
     'the unchanged accent background must retain readable white text'
-  )
-})
-
-test('Builder Tag controls pair their inverted background with semantic text', () => {
-  const controls = builderTagSelector.match(
-    /className="[^"]*bg-desert-stone-lighter[^"]*text-text-primary[^"]*"/g
-  )
-
-  assert.equal(controls?.length, 3, 'the two selects and number should use semantic text')
-  assert.ok(
-    contrast(token('--color-text-primary'), token('--color-desert-stone-lighter')) >= 4.5,
-    'Builder Tag text and background must have at least 4.5:1 contrast'
   )
 })

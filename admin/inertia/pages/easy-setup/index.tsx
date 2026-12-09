@@ -6,7 +6,6 @@ import StyledButton from '~/components/StyledButton'
 import api from '~/lib/api'
 import { ServiceSlim } from '../../../types/services'
 import CategoryCard from '~/components/CategoryCard'
-import CreatorPackCard from '~/components/CreatorPackCard'
 import TierSelectionModal from '~/components/TierSelectionModal'
 import WikipediaSelector from '~/components/WikipediaSelector'
 import LoadingSpinner from '~/components/LoadingSpinner'
@@ -15,7 +14,6 @@ import { IconCheck, IconCpu, IconBooks } from '@tabler/icons-react'
 import StorageProjectionBar from '~/components/StorageProjectionBar'
 import { useNotifications } from '~/context/NotificationContext'
 import useInternetStatus from '~/hooks/useInternetStatus'
-import useCreatorPacks from '~/hooks/useCreatorPacks'
 import { useSystemInfo } from '~/hooks/useSystemInfo'
 import { getPrimaryDiskInfo } from '~/hooks/useDiskDisplayData'
 import classNames from 'classnames'
@@ -52,20 +50,6 @@ function buildCoreCapabilities(aiAssistantName: string): Capability[] {
       icon: 'IconBooks',
     },
     {
-      id: 'education',
-      name: 'Education Platform',
-      technicalName: 'Kolibri',
-      description: 'Interactive learning platform with video courses and exercises',
-      features: [
-        'Khan Academy math and science courses',
-        'K-12 curriculum content',
-        'Interactive exercises and quizzes',
-        'Progress tracking for learners',
-      ],
-      services: [SERVICE_NAMES.KOLIBRI_GEN2],
-      icon: 'IconSchool',
-    },
-    {
       id: 'ai',
       name: aiAssistantName,
       technicalName: 'Ollama',
@@ -82,21 +66,19 @@ function buildCoreCapabilities(aiAssistantName: string): Capability[] {
   ]
 }
 
-// Additional tools (Notes, Data Tools, and the rest of the catalog) are no
-// longer surfaced in onboarding — they live in Supply Depot, where the full
-// app catalog is browsable any time. Step 1 keeps the focus on the three core
-// capabilities and points users to Supply Depot for everything else.
+// Optional apps (Stirling PDF, File Browser) are not surfaced in onboarding;
+// they are installed from Settings → Apps. Step 1 keeps the focus on the core
+// capabilities.
 
-// Stable step IDs. Creator Packs (4) and AI (5) are BOTH optional, so the set of
+// Stable step IDs. AI (5) is optional, so the set of
 // active steps is computed at runtime (see `activeSteps`) and navigation walks
 // that ordered list rather than doing hardcoded skip math.
-// Step 2 (Maps) was removed with the maps feature; the remaining ids are unchanged.
-type WizardStep = 1 | 3 | 4 | 5 | 6
+// Steps 2 (Maps) and 4 (Creator Packs) were removed; the remaining ids are unchanged.
+type WizardStep = 1 | 3 | 5 | 6
 
 const STEP_LABELS: Record<WizardStep, string> = {
   1: 'Apps',
   3: 'Content',
-  4: 'Creator Packs',
   5: 'AI',
   6: 'Review',
 }
@@ -112,7 +94,6 @@ export default function EasySetupWizard(props: {
 
   const [currentStep, setCurrentStep] = useState<WizardStep>(1)
   const [selectedServices, setSelectedServices] = useState<string[]>([])
-  const [selectedCreatorPacks, setSelectedCreatorPacks] = useState<string[]>([])
   const [selectedAiModels, setSelectedAiModels] = useState<string[]>([])
   // Auto-index policy for the AI Assistant Knowledge Base. Defaults to
   // 'Manual' ("Ask me first"): auto-indexing has real cost and resource
@@ -141,12 +122,9 @@ export default function EasySetupWizard(props: {
   const { isOnline } = useInternetStatus()
   const queryClient = useQueryClient()
   const { data: systemInfo } = useSystemInfo({ enabled: true })
-  // Creator Packs are hidden entirely on builds without the release-injected key.
-  const { configured: creatorPacksConfigured, packs: creatorPacks } = useCreatorPacks()
 
   const anySelectionMade =
     selectedServices.length > 0 ||
-    selectedCreatorPacks.length > 0 ||
     selectedTiers.size > 0 ||
     selectedAiModels.length > 0 ||
     (selectedWikipedia !== null && selectedWikipedia !== 'none')
@@ -200,22 +178,15 @@ export default function EasySetupWizard(props: {
     [selectedServices, installedServices, remoteOllamaEnabled]
   )
 
-  // Ordered list of the steps actually shown to THIS user. Creator Packs (4) and
-  // AI (5) are both optional; everything else is fixed. Navigation walks this
+  // Ordered list of the steps actually shown to THIS user. AI (5) is optional;
+  // everything else is fixed. Navigation walks this
   // list (see handleNext/handleBack), so a step's absence needs no skip math.
   const activeSteps = useMemo<WizardStep[]>(() => {
     const steps: WizardStep[] = [1, 3]
-    if (creatorPacksConfigured) steps.push(4)
     if (isAiInSetup) steps.push(5)
     steps.push(6)
     return steps
-  }, [creatorPacksConfigured, isAiInSetup])
-
-  const toggleCreatorPack = (id: string) => {
-    setSelectedCreatorPacks((prev) =>
-      prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
-    )
-  }
+  }, [isAiInSetup])
 
   const toggleAiModel = (modelName: string) => {
     setSelectedAiModels((prev) =>
@@ -269,14 +240,6 @@ export default function EasySetupWizard(props: {
     const tierResources = getSelectedTierResources()
     totalBytes += tierResources.reduce((sum, r) => sum + (r.size_mb ?? 0) * 1024 * 1024, 0)
 
-    // Add creator packs
-    selectedCreatorPacks.forEach((id) => {
-      const pack = creatorPacks.find((p) => p.id === id)
-      if (pack) {
-        totalBytes += pack.size_mb * 1024 * 1024
-      }
-    })
-
     // Add AI models
     if (recommendedModels) {
       selectedAiModels.forEach((modelName) => {
@@ -311,11 +274,9 @@ export default function EasySetupWizard(props: {
     return totalBytes
   }, [
     selectedTiers,
-    selectedCreatorPacks,
     selectedAiModels,
     selectedWikipedia,
     categories,
-    creatorPacks,
     recommendedModels,
     wikipediaState,
   ])
@@ -403,7 +364,6 @@ export default function EasySetupWizard(props: {
 
       const downloadPromises = [
         ...categoryTierPromises,
-        ...selectedCreatorPacks.map((id) => api.installCreatorPack(id)),
         ...selectedAiModels.map((modelName) => api.downloadModel(modelName)),
       ]
 
@@ -466,9 +426,9 @@ export default function EasySetupWizard(props: {
 
   const renderStepIndicator = () => {
     // `step` is the stable WizardStep value (1=Apps, 3=Content,
-    // 4=Creator Packs, 5=AI, 6=Review). Only the ACTIVE steps are shown, and
+    // 5=AI, 6=Review). Only the ACTIVE steps are shown, and
     // `displayNumber` is the sequential position in the dot (always 1..N) so
-    // there's no gap when Creator Packs and/or AI are absent.
+    // there's no gap when AI is absent.
     const steps = activeSteps.map((step, idx) => ({
       step,
       label: STEP_LABELS[step],
@@ -794,9 +754,7 @@ export default function EasySetupWizard(props: {
               </div>
             )}
 
-            {/* Everything beyond the core capabilities lives in Supply Depot,
-                the browsable app catalog. Keep onboarding focused and point
-                users there for Notes, Data Tools, and the rest. */}
+            {/* Optional apps live in Settings → Apps; keep onboarding focused. */}
             <div className="border-t border-desert-stone-light pt-6">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-lg bg-surface-secondary p-4">
                 <div>
@@ -804,8 +762,8 @@ export default function EasySetupWizard(props: {
                     Looking for more apps?
                   </h3>
                   <p className="text-sm text-text-secondary">
-                    Notes, data tools, and the full catalog of add-on apps are available any time in
-                    Supply Depot.
+                    Optional apps such as PDF tools and a file manager can be installed any time from
+                    Settings → Apps.
                   </p>
                 </div>
                 <StyledButton
@@ -813,7 +771,7 @@ export default function EasySetupWizard(props: {
                   onClick={() => router.visit('/supply-depot')}
                   className="flex-shrink-0"
                 >
-                  Open Supply Depot
+                  Open Apps
                 </StyledButton>
               </div>
             </div>
@@ -919,43 +877,6 @@ export default function EasySetupWizard(props: {
               No content-based capabilities selected. You can skip this step or go back to select
               capabilities that require content.
             </p>
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  const renderCreatorPacks = () => {
-    // Creator Packs step. Only present when this build is configured (see
-    // activeSteps); a fork built without the key never reaches it. Selection is
-    // by pack id, held in selectedCreatorPacks; installs fire in handleFinish.
-    return (
-      <div className="space-y-6">
-        <div className="text-center mb-6">
-          <h2 className="text-3xl font-bold text-text-primary mb-2">Stock Creator Packs</h2>
-          <p className="text-text-secondary">
-            Branded video collections from creators, downloaded for offline viewing in Kiwix.
-          </p>
-        </div>
-
-        {creatorPacks.length > 0 ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {creatorPacks.map((pack) => (
-              <CreatorPackCard
-                key={pack.id}
-                pack={pack}
-                selected={selectedCreatorPacks.includes(pack.id)}
-                onClick={
-                  pack.status === 'installed' && !pack.available_update_version
-                    ? undefined
-                    : () => isOnline && toggleCreatorPack(pack.id)
-                }
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-12">
-            <p className="text-text-secondary text-lg">No creator packs available right now.</p>
           </div>
         )}
       </div>
@@ -1120,7 +1041,6 @@ export default function EasySetupWizard(props: {
   const renderStep5 = () => {
     const hasSelections =
       selectedServices.length > 0 ||
-        selectedCreatorPacks.length > 0 ||
       selectedTiers.size > 0 ||
       selectedAiModels.length > 0 ||
       (selectedWikipedia !== null && selectedWikipedia !== 'none')
@@ -1160,25 +1080,6 @@ export default function EasySetupWizard(props: {
                         </span>
                       </li>
                     ))}
-                </ul>
-              </div>
-            )}
-
-            {selectedCreatorPacks.length > 0 && (
-              <div className="bg-surface-primary rounded-lg border-2 border-desert-stone-light p-6">
-                <h3 className="text-xl font-semibold text-text-primary mb-4">
-                  Creator Packs to Install ({selectedCreatorPacks.length})
-                </h3>
-                <ul className="space-y-2">
-                  {selectedCreatorPacks.map((id) => {
-                    const pack = creatorPacks.find((p) => p.id === id)
-                    return (
-                      <li key={id} className="flex items-center">
-                        <IconCheck size={20} className="text-desert-green mr-2" />
-                        <span className="text-text-primary">{pack?.name || id}</span>
-                      </li>
-                    )
-                  })}
                 </ul>
               </div>
             )}
@@ -1320,7 +1221,6 @@ export default function EasySetupWizard(props: {
           <div className="p-6 min-h-fit">
             {currentStep === 1 && renderStep1()}
             {currentStep === 3 && renderStep3()}
-            {currentStep === 4 && creatorPacksConfigured && renderCreatorPacks()}
             {currentStep === 5 && isAiInSetup && renderStep4()}
             {currentStep === 6 && renderStep5()}
 
@@ -1346,12 +1246,6 @@ export default function EasySetupWizard(props: {
                   })()}
                   , {selectedTiers.size}{' '}
                   content categor{selectedTiers.size !== 1 ? 'ies' : 'y'},{' '}
-                  {creatorPacksConfigured && (
-                    <>
-                      {selectedCreatorPacks.length} creator pack
-                      {selectedCreatorPacks.length !== 1 && 's'},{' '}
-                    </>
-                  )}
                   {selectedAiModels.length} AI model{selectedAiModels.length !== 1 && 's'} selected
                 </p>
               </div>

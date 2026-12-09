@@ -524,7 +524,7 @@ export default class SystemController {
         if (payload.custom_url && payload.custom_url.trim() && !normalized) {
             return response.status(422).send({
                 success: false,
-                message: 'Custom URL must be a valid http(s) address (e.g. https://jellyfin.myhomelab.net).',
+                message: 'Custom URL must be a valid http(s) address (e.g. https://pdf.mycompany.lan).',
             })
         }
 

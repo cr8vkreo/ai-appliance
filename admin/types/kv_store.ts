@@ -86,7 +86,6 @@ export const KV_STORE_SCHEMA = {
   'ai.autoFixGpuPassthrough':   'boolean',
   'gpu.autoRemediatedAt':       'string',
   'apps.homebox.apiKeyPepper':  'string',
-  'benchmark.rerunBannerDismissed': 'boolean',
 } as const
 
 type KVTagToType<T extends string> = T extends 'boolean' ? boolean : string

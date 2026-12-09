@@ -15,7 +15,7 @@ const QUEUES = {
 const optionsFor = (queue: string) => stallOptionsForQueue(queue, QUEUES)
 
 test('queues without an entry keep the default lock and BullMQ default maxStalledCount', () => {
-  for (const queue of ['benchmarks', 'model-downloads', 'update-checks', 'pmtiles-extracts']) {
+  for (const queue of ['model-downloads', 'update-checks', 'service-updates']) {
     assert.deepEqual(optionsFor(queue), { lockDuration: DEFAULT_LOCK_DURATION })
   }
 })
@@ -23,7 +23,7 @@ test('queues without an entry keep the default lock and BullMQ default maxStalle
 test('an unlisted queue leaves maxStalledCount unset rather than setting it to a value', () => {
   // The caller spreads this key only when it is not undefined, so an explicit
   // value here would silently change every other queue's behaviour.
-  assert.equal('maxStalledCount' in optionsFor('benchmarks'), false)
+  assert.equal('maxStalledCount' in optionsFor('model-downloads'), false)
 })
 
 /**

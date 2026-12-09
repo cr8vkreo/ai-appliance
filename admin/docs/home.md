@@ -15,12 +15,7 @@ Think of it as having Wikipedia, Khan Academy, and an AI assistant all in one pl
 ### Browse Offline Knowledge
 Access millions of Wikipedia articles, medical references, how-to guides, and ebooks — all stored locally on your server. No internet required.
 
-*Launch the Information Library from the home screen or the [Supply Depot](/supply-depot).*
-
-### Learn Something New
-Khan Academy courses covering math, science, economics, and more. Complete with videos and exercises, all available offline.
-
-*Launch the Education Platform from the home screen or the [Supply Depot](/supply-depot).*
+*Launch the Information Library from the home screen or the [Apps page](/supply-depot).*
 
 ### Chat with AI
 Ask questions, get explanations, brainstorm ideas, or get help with writing. Your local AI assistant works completely offline — and you can upload documents to the Knowledge Base for document-aware responses.
@@ -31,11 +26,6 @@ Ask questions, get explanations, brainstorm ideas, or get help with writing. You
 Upload PDFs, text files, and other documents for the AI to reference. The Knowledge Base uses semantic search to find relevant information from your uploaded documents when you ask questions.
 
 **[Open Knowledge Base →](/knowledge-base)**
-
-### Benchmark Your Hardware
-Run a System Benchmark to see how your hardware performs and compare your NOMAD Score with the community leaderboard.
-
-**[Open Benchmark →](/settings/benchmark)**
 
 ---
 
@@ -55,10 +45,9 @@ Or explore the **[Getting Started Guide](/docs/getting-started)** for a walkthro
 |--------------|---------|
 | Chat with the AI | [AI Chat →](/chat) |
 | Upload documents for AI | [Knowledge Base →](/knowledge-base) |
-| Install more apps | [Supply Depot →](/supply-depot) |
+| Install more apps | [Apps →](/supply-depot) |
 | Add Wikipedia/reference content | [Content Explorer →](/settings/zim/remote-explorer) |
 | Manage installed content | [Content Manager →](/settings/zim) |
-| Run a benchmark | [System Benchmark →](/settings/benchmark) |
 | Check for updates | [System Update →](/settings/update) |
 | View system status | [System Info →](/settings/system) |
 
