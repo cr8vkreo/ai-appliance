@@ -4,12 +4,14 @@ import { test } from 'node:test'
 import {
   DEFAULT_LOCK_DURATION,
   LONG_LOCK_DURATION,
+  SETUP_LOCK_DURATION,
   stallOptionsForQueue,
 } from '../../app/utils/queue_stall_options.js'
 
 const QUEUES = {
   embedFile: 'file-embeddings',
   download: 'downloads',
+  setup: 'setup',
 }
 
 const optionsFor = (queue: string) => stallOptionsForQueue(queue, QUEUES)
@@ -67,4 +69,9 @@ test('the two long-running queues take opposite stall policies', () => {
     download.maxStalledCount,
     'non-idempotent chain and resumable download must not share a recovery policy'
   )
+})
+
+test('the setup runner is resumed quickly and survives repeated restarts', () => {
+  assert.deepEqual(optionsFor(QUEUES.setup), { lockDuration: SETUP_LOCK_DURATION, maxStalledCount: 50 })
+  assert.ok(SETUP_LOCK_DURATION < DEFAULT_LOCK_DURATION)
 })

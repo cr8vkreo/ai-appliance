@@ -1,4 +1,11 @@
 import axios, { AxiosError, AxiosInstance } from 'axios'
+import type { RetryTarget, SetupPlan, SetupStatus } from '../../app/utils/setup_plan'
+
+export type SetupChoices = Pick<
+  SetupPlan,
+  'apps' | 'remoteAi' | 'models' | 'library' | 'documents' | 'uploadFailures'
+>
+export type SetupStatusResponse = { plan: SetupPlan | null; status: SetupStatus; runnerActive: boolean }
 import {
   ListCatalogLanguagesResponse,
   ListRemoteZimFilesResponse,
@@ -602,6 +609,40 @@ class API {
     }
   }
 
+  /** Polled by the setup progress page; quiet on failure (no error toast every few seconds). */
+  async getSetupStatus(): Promise<SetupStatusResponse | undefined> {
+    try {
+      const response = await this.client.get<SetupStatusResponse>('/setup/status')
+      return response.data
+    } catch (error) {
+      console.warn('Could not read setup status', error)
+      return undefined
+    }
+  }
+
+  /** Start first-run setup on the server. Returns an error message, or null on success. */
+  async createSetupPlan(choices: SetupChoices): Promise<string | null> {
+    try {
+      await this.client.post('/setup/plan', choices)
+      return null
+    } catch (error) {
+      console.error('Could not start setup', error)
+      return error instanceof AxiosError && error.response?.data?.message
+        ? String(error.response.data.message)
+        : 'Your choices could not be saved. Check that the appliance is running and try again.'
+    }
+  }
+
+  async retrySetupStep(target: RetryTarget): Promise<boolean> {
+    try {
+      await this.client.post('/setup/retry', target)
+      return true
+    } catch (error) {
+      console.error('Could not retry the setup step', error)
+      return false
+    }
+  }
+
   async listCuratedCategories() {
     return catchInternal(async () => {
       const response = await this.client.get<CategoryWithStatus[]>('/easy-setup/curated-categories')
@@ -834,7 +875,7 @@ class API {
       const formData = new FormData()
       formData.append('file', file)
       if (collection) formData.append('collection', collection)
-      const response = await this.client.post<{ message: string; file_path: string }>(
+      const response = await this.client.post<{ message: string; filePath: string; source: string }>(
         '/rag/upload',
         formData,
         {

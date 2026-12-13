@@ -50,6 +50,9 @@ export const KV_STORE_SCHEMA = {
   'contentAutoUpdate.windowBytesUsed':   'string',
   'contentAutoUpdate.windowResetAt':     'string',
   'ui.hasVisitedEasySetup':     'boolean',
+  // First-run setup plan as JSON (see app/utils/setup_plan.ts): which apps, models and
+  // library content were chosen, and what the progress page has started so far.
+  'setup.plan':                 'string',
   'ui.theme':                   'string',
   // Reverse-proxy / local-DNS override for the Settings sidebar's "Service Logs &
   // Metrics" entry. Dozzle is a management-compose container, not a `services` row,

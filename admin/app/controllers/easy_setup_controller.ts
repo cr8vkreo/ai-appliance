@@ -3,6 +3,9 @@ import { ZimService } from '#services/zim_service'
 import { OllamaService } from '#services/ollama_service'
 import { CollectionManifestService } from '#services/collection_manifest_service'
 import KVStore from '#models/kv_store'
+import { createSetupPlanValidator, setupRetryValidator } from '#validators/setup'
+import { SetupService } from '#services/setup_service'
+import { SetupJob } from '#jobs/setup_job'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
@@ -14,6 +17,7 @@ import {
   recommendModel,
   type HardwareProfile,
 } from '../utils/model_recommendation.js'
+import { parseSetupPlan, type RetryTarget } from '../utils/setup_plan.js'
 
 /** First-run setup: choose an AI model, add documents, optionally add library content. */
 @inject()
@@ -69,7 +73,47 @@ export default class EasySetupController {
   }
 
   async progress({ inertia }: HttpContext) {
-    return inertia.render('setup/progress')
+    const plan = parseSetupPlan(await KVStore.getValue('setup.plan'))
+    return inertia.render('setup/progress', {
+      plan,
+      modelTitles: Object.fromEntries(APPLIANCE_MODELS.map((m) => [m.model, m.title])),
+    })
+  }
+
+  /** Finish in the setup page: store the plan and start the server-side runner. */
+  async createPlan({ request }: HttpContext) {
+    const choices = await request.validateUsing(createSetupPlanValidator)
+    const plan = await new SetupService().createPlan(choices)
+    await SetupJob.ensureRunning()
+    return { success: true, plan }
+  }
+
+  /** Retry a failed step from the progress page. */
+  async retry({ request, response }: HttpContext) {
+    const target = await request.validateUsing(setupRetryValidator)
+    const plan = await new SetupService().retry(target as RetryTarget)
+    if (!plan) return response.status(404).send({ success: false, message: 'There is no setup in progress.' })
+    await SetupJob.ensureRunning()
+    return { success: true }
+  }
+
+  /**
+   * Live state for the progress page, which only displays it: the plan with
+   * what has started and any errors, each app's install state, whether the AI
+   * engine answers, and each model's and document's progress. All read from the
+   * database, Redis and the job queue, so it survives reloads and restarts.
+   */
+  async status({}: HttpContext) {
+    const setup = new SetupService()
+    const plan = await setup.getPlan()
+    const status = await setup.getStatus(plan)
+    let runnerActive = await SetupJob.isRunning()
+    // Self-healing: an unfinished plan always has a runner.
+    if (plan && !plan.finishedAt && !runnerActive) {
+      await SetupJob.ensureRunning()
+      runnerActive = true
+    }
+    return { plan, status, runnerActive }
   }
 
   async listCuratedCategories({}: HttpContext) {

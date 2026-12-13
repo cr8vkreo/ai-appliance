@@ -24,6 +24,7 @@
 
 export const DEFAULT_LOCK_DURATION = 300_000
 export const LONG_LOCK_DURATION = 1_800_000
+export const SETUP_LOCK_DURATION = 60_000
 
 export interface StallOptions {
   lockDuration: number
@@ -36,6 +37,8 @@ export interface StallQueueNames {
   embedFile: string
   /** Content downloads — resumable. */
   download: string
+  /** The first-run setup runner — idempotent passes over a stored plan. */
+  setup?: string
 }
 
 export function stallOptionsForQueue(queueName: string, queues: StallQueueNames): StallOptions {
@@ -53,6 +56,14 @@ export function stallOptionsForQueue(queueName: string, queues: StallQueueNames)
   // job on a second stall and bypasses its own `attempts: 10` retry policy.
   if (queueName === queues.download) {
     return { lockDuration: LONG_LOCK_DURATION, maxStalledCount: 3 }
+  }
+
+  // The setup runner only starts what its stored plan says is not started yet,
+  // so running it again is harmless. A short lock means a runner whose worker
+  // died is noticed and resumed within about a minute, and a generous stall
+  // count stops repeated restarts from failing it for good.
+  if (queues.setup && queueName === queues.setup) {
+    return { lockDuration: SETUP_LOCK_DURATION, maxStalledCount: 50 }
   }
 
   return { lockDuration: DEFAULT_LOCK_DURATION }

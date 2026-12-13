@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Head, Link, router } from '@inertiajs/react'
 import { useQuery } from '@tanstack/react-query'
 import {
+  IconApps,
   IconArrowLeft,
   IconArrowRight,
   IconBooks,
@@ -30,6 +31,7 @@ import { SERVICE_NAMES } from '../../../constants/service_names'
 import type { ApplianceModel } from '../../../constants/appliance_models'
 import type { ServiceSlim } from '../../../types/services'
 import type { CategoryWithStatus, SpecTier } from '../../../types/collections'
+import { SETUP_APPS, type SetupAppKey } from '../../../app/utils/setup_plan'
 
 type ModelOption = ApplianceModel & { recommended: boolean; fits: boolean; installed: boolean }
 
@@ -43,9 +45,10 @@ type Props = {
   models: ModelOption[]
 }
 
-type Step = 'ai' | 'documents' | 'library' | 'review'
-const STEPS: Array<{ id: Step; label: string }> = [
-  { id: 'ai', label: 'AI model' },
+type Step = 'apps' | 'ai' | 'documents' | 'library' | 'review'
+const ALL_STEPS: Array<{ id: Step; label: string }> = [
+  { id: 'apps', label: 'Apps' },
+  { id: 'ai', label: 'AI models' },
   { id: 'documents', label: 'Your documents' },
   { id: 'library', label: 'Offline library' },
   { id: 'review', label: 'Review' },
@@ -56,10 +59,15 @@ const DOCUMENT_ACCEPT =
   '.pdf,.docx,.txt,.md,.rtf,.epub,.png,.jpg,.jpeg,.gif,.bmp,.tiff,.webp'
 
 const GB = 1024 ** 3
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+/** The embedding model the knowledge base downloads with the AI engine. */
+const EMBEDDING_MODEL_BYTES = 0.3 * GB
 
 /**
- * First-run setup: choose an AI model, add documents, optionally add offline
- * library content. Nothing is installed or downloaded until Finish.
+ * First-run setup: choose apps, AI models, documents and optional library
+ * content. Nothing is installed here: Finish saves the plan, uploads the
+ * documents and starts setup on the appliance, which installs the apps one at
+ * a time in the background; the progress page shows each result.
  */
 export default function Setup({
   services,
@@ -73,20 +81,38 @@ export default function Setup({
   const { data: systemInfo } = useSystemInfo({ enabled: true })
 
   const isInstalled = (name: string) => services.some((s) => s.service_name === name && s.installed)
-  const aiInstalled = isInstalled(SERVICE_NAMES.OLLAMA)
-  const libraryInstalled = isInstalled(SERVICE_NAMES.KIWIX)
+  const appInstalled = (key: SetupAppKey) =>
+    SETUP_APPS.find((a) => a.key === key)!.services.every((name) => isInstalled(name))
 
-  const [step, setStep] = useState<Step>('ai')
+  // Apps: the required AI Assistant and anything already installed are fixed on.
+  const [apps, setApps] = useState<Set<SetupAppKey>>(
+    () => new Set(SETUP_APPS.filter((a) => a.required || a.defaultOn || appInstalled(a.key)).map((a) => a.key))
+  )
+  const toggleApp = (key: SetupAppKey) =>
+    setApps((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  const libraryApp = apps.has('library')
 
-  // AI: keep the model in use if there is one; otherwise the recommendation.
-  // Installed models outside the list share one "keep" card with a dropdown.
+  const steps = ALL_STEPS.filter((s) => s.id !== 'library' || libraryApp)
+  const [step, setStep] = useState<Step>('apps')
+
+  // AI models: several can be chosen; the first one chosen is the default.
+  // Start from the model in use, else an installed one, else the recommendation.
   const otherInstalled = installedModels.filter((m) => !models.some((o) => o.model === m))
-  const [keepModel, setKeepModel] = useState(
-    currentModel && otherInstalled.includes(currentModel) ? currentModel : (otherInstalled[0] ?? '')
-  )
-  const [model, setModel] = useState<string | null>(
-    currentModel ?? models.find((m) => m.installed)?.model ?? models.find((m) => m.recommended)?.model ?? null
-  )
+  const [selected, setSelected] = useState<string[]>(() => {
+    const initial =
+      currentModel ?? models.find((m) => m.installed)?.model ?? models.find((m) => m.recommended)?.model
+    return initial ? [initial] : []
+  })
+  const toggleModel = (name: string) =>
+    setSelected((prev) => (prev.includes(name) ? prev.filter((m) => m !== name) : [...prev, name]))
+  const makeDefault = (name: string) => setSelected((prev) => [name, ...prev.filter((m) => m !== name)])
+  const defaultModel = selected[0] ?? null
+
   const [showRemote, setShowRemote] = useState(Boolean(remoteOllamaUrl))
   const [remoteUrl, setRemoteUrl] = useState(remoteOllamaUrl)
   const [remoteError, setRemoteError] = useState<string | null>(null)
@@ -120,21 +146,30 @@ export default function Setup({
     api.refreshManifests().catch(() => {})
   }, [])
 
-  const selectedModel = models.find((m) => m.model === model)
-  const modelToDownload = !useRemote && selectedModel && !selectedModel.installed ? selectedModel : null
+  // Models that need downloading (none with a remote AI server: it has its own).
+  const modelsToDownload = useRemote
+    ? []
+    : selected
+        .map((name) => models.find((m) => m.model === name))
+        .filter((m): m is ModelOption => Boolean(m && !m.installed))
+  const modelDownloadBytes = modelsToDownload.reduce((sum, m) => sum + m.sizeGb * GB, 0)
+
   const wikipediaOption =
-    wikipedia && wikipedia !== 'none' && wikipedia !== wikipediaState?.currentSelection?.optionId
+    libraryApp && wikipedia && wikipedia !== 'none' && wikipedia !== wikipediaState?.currentSelection?.optionId
       ? wikipediaState?.options.find((o) => o.id === wikipedia)
       : undefined
-  const libraryChosen = Boolean(wikipediaOption) || tiers.size > 0
-  const aiChosen = Boolean(model) || useRemote
+  const chosenTiers = libraryApp ? [...tiers] : []
+  const libraryChosen = Boolean(wikipediaOption) || chosenTiers.length > 0
+
+  const aiInstalled = isInstalled(SERVICE_NAMES.OLLAMA)
+  const appsToInstall = SETUP_APPS.filter((a) => apps.has(a.key) && !appInstalled(a.key))
 
   const projectedBytes = useMemo(() => {
-    let total = (modelToDownload?.sizeGb ?? 0) * GB
-    if (!aiInstalled && aiChosen && !useRemote) total += 0.3 * GB // embedding model
+    let total = modelDownloadBytes
+    if (!aiInstalled && !useRemote) total += EMBEDDING_MODEL_BYTES
     total += files.reduce((s, f) => s + f.size, 0)
     if (wikipediaOption) total += wikipediaOption.size_mb * 1024 * 1024
-    tiers.forEach((tier, slug) => {
+    chosenTiers.forEach(([slug, tier]) => {
       const category = categories.find((c) => c.slug === slug)
       if (!category) return
       total += resolveTierResources(tier, category.tiers).reduce(
@@ -143,12 +178,31 @@ export default function Setup({
       )
     })
     return total
-  }, [modelToDownload, aiInstalled, aiChosen, useRemote, files, wikipediaOption, tiers, categories])
+  }, [modelDownloadBytes, aiInstalled, useRemote, files, wikipediaOption, chosenTiers, categories])
 
-  const needsInternet =
-    Boolean(modelToDownload) || (aiChosen && !aiInstalled && !useRemote) || libraryChosen
+  const needsInternet = appsToInstall.length > 0 || modelsToDownload.length > 0 || libraryChosen
   const storage = getPrimaryDiskInfo(systemInfo?.disk, systemInfo?.fsSize)
-  const stepIndex = STEPS.findIndex((s) => s.id === step)
+  const freeBytes = storage ? Math.max(0, storage.totalSize - storage.totalUsed) : null
+  const modelsTooBig = freeBytes !== null && modelDownloadBytes + (aiInstalled ? 0 : EMBEDDING_MODEL_BYTES) > freeBytes
+  const stepIndex = steps.findIndex((s) => s.id === step)
+
+  const defaultBadge = (name: string) =>
+    name === defaultModel ? (
+      <span className={classNames('rounded-full px-2 py-0.5 text-xs font-medium', BADGE_TONES.brand)}>
+        Default
+      </span>
+    ) : (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          makeDefault(name)
+        }}
+        className="rounded-full border border-border-default px-2 py-0.5 text-xs font-medium text-text-secondary hover:bg-surface-secondary hover:text-text-primary"
+      >
+        Make default
+      </button>
+    )
 
   const markDone = () => api.updateSetting('ui.hasVisitedEasySetup', true)
 
@@ -168,42 +222,45 @@ export default function Setup({
           setStep('ai')
           return
         }
-      } else if (aiChosen && !aiInstalled) {
-        setFinishing('Installing the AI engine…')
-        await api.installService(SERVICE_NAMES.OLLAMA)
       }
 
-      if (modelToDownload) {
-        setFinishing(`Starting the ${modelToDownload.title} download…`)
-        await api.downloadModel(modelToDownload.model)
-      }
-      if (model) await api.updateSetting('chat.lastModel', model)
-      if (aiChosen) {
-        await api.updateSetting('rag.defaultIngestPolicy', autoIndexLibrary ? 'Always' : 'Manual')
-      }
+      setFinishing('Saving your choices…')
+      if (defaultModel) await api.updateSetting('chat.lastModel', defaultModel)
+      await api.updateSetting('rag.defaultIngestPolicy', autoIndexLibrary ? 'Always' : 'Manual')
 
-      if (libraryChosen) {
-        if (!libraryInstalled) {
-          setFinishing('Installing the offline library…')
-          await api.installService(SERVICE_NAMES.KIWIX)
-        }
-        setFinishing('Starting library downloads…')
-        if (wikipediaOption) await api.selectWikipedia(wikipediaOption.id)
-        for (const [slug, tier] of tiers) await api.downloadCategoryTier(slug, tier.slug)
-      }
-
+      // Documents are uploaded now (the browser holds them); the AI reads them
+      // once it is installed. A failed upload is reported, not fatal.
+      const uploadFailures: string[] = []
+      const documents: string[] = []
       for (const [i, file] of files.entries()) {
         setFinishing(`Uploading documents (${i + 1} of ${files.length})…`)
-        await api.uploadDocument(file)
+        const res = await api.uploadDocument(file)
+        if (res?.source) documents.push(res.source)
+        else uploadFailures.push(file.name)
+      }
+
+      setFinishing('Starting setup…')
+      const error = await api.createSetupPlan({
+        apps: SETUP_APPS.filter((a) => apps.has(a.key)).map((a) => a.key),
+        remoteAi: useRemote,
+        models: modelsToDownload.map((m) => m.model),
+        library: {
+          wikipedia: wikipediaOption?.id ?? null,
+          tiers: chosenTiers.map(([category, tier]) => ({ category, tier: tier.slug })),
+        },
+        documents,
+        uploadFailures,
+      })
+      if (error) {
+        setFinishError(error)
+        return
       }
 
       await markDone()
       router.visit('/setup/progress')
     } catch (error) {
       console.error('Setup failed', error)
-      setFinishError(
-        'Something went wrong while starting setup. Anything already started keeps running; you can finish the rest from Settings.'
-      )
+      setFinishError('Something went wrong while starting setup. Please try again.')
     } finally {
       setFinishing(null)
     }
@@ -217,7 +274,7 @@ export default function Setup({
           <div>
             <h1 className="text-2xl font-semibold text-text-primary">Set up your AI Appliance</h1>
             <p className="mt-1 text-text-secondary">
-              Three short steps. You can change everything later in Settings.
+              A few short steps. You can change everything later in Settings.
             </p>
           </div>
           <button
@@ -229,8 +286,12 @@ export default function Setup({
           </button>
         </div>
 
-        <ol className="mb-8 grid grid-cols-4 gap-2" aria-label="Setup progress">
-          {STEPS.map((s, i) => (
+        <ol
+          className="mb-8 grid gap-2"
+          style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+          aria-label="Setup progress"
+        >
+          {steps.map((s, i) => (
             <li key={s.id}>
               <button
                 type="button"
@@ -263,18 +324,49 @@ export default function Setup({
           <Alert
             type="warning"
             title="No internet connection"
-            message="Installing the AI and downloading models or library content needs an internet connection. Documents can still be added offline."
+            message="Installing apps and downloading models or library content needs an internet connection. Documents can still be added offline."
             className="mb-6"
           />
         )}
 
         <section className="rounded-xl border border-border-subtle bg-surface-primary p-6 shadow-sm">
+          {step === 'apps' && (
+            <div>
+              <StepHeading
+                icon={IconApps}
+                title="Choose your apps"
+                text="The AI Assistant is always installed. Add the others now or any time later in Settings → Apps. Apps install one after another after you click Finish."
+              />
+              <div className="grid gap-3">
+                {SETUP_APPS.map((app) => {
+                  const installed = appInstalled(app.key)
+                  const locked = app.required || installed
+                  return (
+                    <ChoiceCard
+                      key={app.key}
+                      selected={apps.has(app.key)}
+                      disabled={locked}
+                      onSelect={() => !locked && toggleApp(app.key)}
+                      title={app.title}
+                      description={app.description}
+                      badges={[
+                        ...(app.required ? [{ label: 'Required', tone: 'brand' as const }] : []),
+                        ...(installed ? [{ label: 'Installed', tone: 'ok' as const }] : []),
+                        ...(!app.required && !installed ? [{ label: 'Optional', tone: 'muted' as const }] : []),
+                      ]}
+                    />
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {step === 'ai' && (
             <div>
               <StepHeading
                 icon={IconSparkles}
-                title="Choose an AI model"
-                text="The model is the AI's “brain”. Bigger models give better answers but need more memory and are slower without a graphics card."
+                title="Choose AI models"
+                text="The model is the AI's “brain”. Bigger models give better answers but need more memory and are slower without a graphics card. You can pick more than one and switch between them in the AI Assistant."
               />
               <p className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-surface-secondary px-3 py-2 text-sm text-text-secondary">
                 <IconCpu className="size-4 shrink-0" />
@@ -284,63 +376,65 @@ export default function Setup({
                   : 'no graphics card the AI can use (answers come from the processor)'}
               </p>
 
-              <div className="grid gap-3" role="radiogroup" aria-label="AI model">
-                {otherInstalled.length > 0 && (
-                  <ModelCard
-                    selected={model !== null && otherInstalled.includes(model)}
-                    onSelect={() => setModel(keepModel)}
-                    title="Keep an installed model"
+              <div className="grid gap-3" role="group" aria-label="AI models">
+                {otherInstalled.map((name) => (
+                  <ChoiceCard
+                    key={name}
+                    selected={selected.includes(name)}
+                    onSelect={() => toggleModel(name)}
+                    title={name}
                     description={
-                      keepModel === currentModel
+                      name === currentModel
                         ? 'The model the AI Assistant uses now.'
                         : 'A model already downloaded to this appliance.'
                     }
+                    meta="Already downloaded"
                     badges={[
                       { label: 'Installed', tone: 'ok' },
-                      ...(/-text/.test(keepModel)
+                      ...(/-text/.test(name)
                         ? [{ label: 'Not tuned for chat: answers may be odd', tone: 'warn' as const }]
                         : []),
                     ]}
-                  >
-                    {otherInstalled.length > 1 && (
-                      <select
-                        value={keepModel}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => {
-                          setKeepModel(e.target.value)
-                          setModel(e.target.value)
-                        }}
-                        aria-label="Installed model"
-                        className="mt-2 rounded-lg border border-border-default bg-surface-primary px-2 py-1 text-sm text-text-primary"
-                      >
-                        {otherInstalled.map((name) => (
-                          <option key={name} value={name}>
-                            {name}
-                            {name === currentModel ? ' (in use)' : ''}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    {otherInstalled.length === 1 && (
-                      <span className="mt-1 block text-xs text-text-muted">{keepModel}</span>
-                    )}
-                  </ModelCard>
-                )}
+                    defaultControl={defaultBadge(name)}
+                  />
+                ))}
                 {models.map((m) => (
-                  <ModelCard
+                  <ChoiceCard
                     key={m.model}
-                    selected={model === m.model}
-                    onSelect={() => setModel(m.model)}
+                    selected={selected.includes(m.model)}
+                    onSelect={() => toggleModel(m.model)}
                     title={m.title}
                     description={m.description}
-                    meta={`${m.sizeGb} GB download · ${m.speed} · ${m.quality} answers`}
+                    meta={`${m.installed ? 'Already downloaded' : `${m.sizeGb} GB download`} · ${m.speed} · ${m.quality} answers`}
                     badges={[
                       ...(m.recommended ? [{ label: 'Recommended for this machine', tone: 'brand' as const }] : []),
                       ...(m.installed ? [{ label: 'Installed', tone: 'ok' as const }] : []),
                       ...(!m.fits ? [{ label: 'May be slow here', tone: 'warn' as const }] : []),
                     ]}
+                    defaultControl={defaultBadge(m.model)}
                   />
                 ))}
+              </div>
+
+              <div
+                className={classNames(
+                  'mt-4 rounded-lg px-3 py-2 text-sm',
+                  modelsTooBig
+                    ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+                    : 'bg-surface-secondary text-text-secondary'
+                )}
+                aria-live="polite"
+              >
+                {selected.length === 0
+                  ? 'No model chosen. The AI Assistant stays off until you add one in Settings → AI Assistant.'
+                  : `${selected.length} model${selected.length === 1 ? '' : 's'} chosen · ${
+                      useRemote ? 'nothing to download (the AI server has its own models)' : `${formatBytes(modelDownloadBytes, 1)} to download`
+                    }${freeBytes !== null ? ` · ${formatBytes(freeBytes, 1)} free on this appliance` : ''}`}
+                {modelsTooBig && (
+                  <span className="mt-1 block font-medium">
+                    Not enough free space for these models. Untick one or choose smaller models.
+                  </span>
+                )}
               </div>
 
               <div className="mt-6 border-t border-border-subtle pt-4">
@@ -415,7 +509,7 @@ export default function Setup({
                       <span className="truncate text-text-primary">{f.name}</span>
                       <span className="flex shrink-0 items-center gap-3 text-text-muted">
                         {formatBytes(f.size, 1)}
-                        {f.size > 100 * 1024 * 1024 && (
+                        {f.size > MAX_UPLOAD_BYTES && (
                           <span className="text-red-600 dark:text-red-400">Too large</span>
                         )}
                         <button
@@ -431,9 +525,10 @@ export default function Setup({
                   ))}
                 </ul>
               )}
-              {!aiChosen && files.length > 0 && (
+              {selected.length === 0 && files.length > 0 && (
                 <p className="mt-3 text-sm text-amber-700 dark:text-amber-400">
-                  Documents are read by the AI. Choose a model in step 1 so they can be processed.
+                  The AI answers questions about your documents once it has a model. Choose one in
+                  the AI models step, or add one later in Settings → AI Assistant.
                 </p>
               )}
             </div>
@@ -490,7 +585,7 @@ export default function Setup({
                   />
                 </div>
               )}
-              {aiChosen && (
+              {(
                 <div className="flex items-start justify-between gap-4 rounded-lg border border-border-subtle p-4">
                   <div>
                     <p className="font-medium text-text-primary">Let the AI read new library content automatically</p>
@@ -510,30 +605,41 @@ export default function Setup({
             <div>
               <StepHeading icon={IconCheck} title="Ready to finish" text="Here is what happens when you click Finish. Downloads continue in the background." />
               <ul className="space-y-3 text-sm">
-                <ReviewRow done={aiChosen} label="AI">
-                  {useRemote
-                    ? `Use the AI server at ${remoteUrl.trim()}`
-                    : selectedModel
-                      ? `${aiInstalled ? '' : 'Install the AI engine and '}${selectedModel.installed ? `keep ${selectedModel.title}` : `download ${selectedModel.title} (${selectedModel.sizeGb} GB)`}`
-                      : model
-                        ? `Keep ${model}`
-                        : 'Not now: the AI Assistant stays off until you choose a model'}
+                <ReviewRow done label="Apps">
+                  {appsToInstall.length > 0
+                    ? `Install ${appsToInstall.map((a) => a.title).join(', ')}, one after another`
+                    : 'All chosen apps are already installed'}
+                  {useRemote && ' (the AI itself runs on the server you entered)'}
+                </ReviewRow>
+                <ReviewRow done={selected.length > 0} label="AI models">
+                  {selected.length === 0
+                    ? 'None now: the AI Assistant stays off until you choose a model'
+                    : selected
+                        .map((name) => {
+                          const m = models.find((o) => o.model === name)
+                          const label = m?.title ?? name
+                          const download = !useRemote && m && !m.installed ? ` (download ${m.sizeGb} GB)` : ''
+                          return `${label}${download}${name === defaultModel ? ', the default' : ''}`
+                        })
+                        .join(' · ')}
                 </ReviewRow>
                 <ReviewRow done={files.length > 0} label="Documents">
                   {files.length > 0
                     ? `Add ${files.length} document${files.length === 1 ? '' : 's'} to the knowledge base`
                     : 'None now'}
                 </ReviewRow>
-                <ReviewRow done={libraryChosen} label="Offline library">
+                {libraryApp && (
+                <ReviewRow done={libraryChosen} label="Offline library content">
                   {libraryChosen
                     ? [
                         wikipediaOption && `Wikipedia: ${wikipediaOption.name}`,
-                        ...[...tiers].map(([slug, tier]) => `${categories.find((c) => c.slug === slug)?.name ?? slug}: ${tier.name}`),
+                        ...chosenTiers.map(([slug, tier]) => `${categories.find((c) => c.slug === slug)?.name ?? slug}: ${tier.name}`),
                       ]
                         .filter(Boolean)
                         .join(' · ')
                     : 'None now'}
                 </ReviewRow>
+                )}
               </ul>
               {storage && (
                 <div className="mt-6">
@@ -552,7 +658,7 @@ export default function Setup({
         <div className="mt-6 flex items-center justify-between">
           <button
             type="button"
-            onClick={() => setStep(STEPS[stepIndex - 1].id)}
+            onClick={() => setStep(steps[stepIndex - 1].id)}
             disabled={stepIndex === 0 || finishing !== null}
             className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-secondary disabled:invisible"
           >
@@ -561,16 +667,17 @@ export default function Setup({
           {step !== 'review' ? (
             <button
               type="button"
-              onClick={() => setStep(STEPS[stepIndex + 1].id)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-desert-green px-4 py-2 text-sm font-medium text-white hover:bg-desert-green-dark"
+              onClick={() => setStep(steps[stepIndex + 1].id)}
+              disabled={step === 'ai' && modelsTooBig}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-desert-green px-4 py-2 text-sm font-medium text-white hover:bg-desert-green-dark disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {step === 'ai' && !aiChosen ? 'Choose later' : 'Continue'} <IconArrowRight className="size-4" />
+              {step === 'ai' && selected.length === 0 ? 'Choose later' : 'Continue'} <IconArrowRight className="size-4" />
             </button>
           ) : (
             <button
               type="button"
               onClick={finish}
-              disabled={finishing !== null || (needsInternet && !isOnline) || files.some((f) => f.size > 100 * 1024 * 1024)}
+              disabled={finishing !== null || (needsInternet && !isOnline) || modelsTooBig || files.some((f) => f.size > MAX_UPLOAD_BYTES)}
               className="inline-flex items-center gap-1.5 rounded-lg bg-desert-green px-5 py-2 text-sm font-medium text-white hover:bg-desert-green-dark disabled:cursor-not-allowed disabled:opacity-50"
             >
               {finishing ?? 'Finish'}
@@ -603,41 +710,49 @@ const BADGE_TONES = {
   brand: 'bg-desert-green-lighter text-desert-green-dark',
   ok: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
   warn: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+  muted: 'bg-surface-secondary text-text-secondary',
 }
 
-function ModelCard({
+/** A tickable card: the setup's apps and models are checkboxes. */
+function ChoiceCard({
   selected,
+  disabled = false,
   onSelect,
   title,
   description,
   meta,
   badges,
-  children,
+  defaultControl,
 }: {
   selected: boolean
+  disabled?: boolean
   onSelect: () => void
   title: string
   description: string
   meta?: string
   badges: Array<{ label: string; tone: keyof typeof BADGE_TONES }>
-  children?: React.ReactNode
+  /** "Default" badge or "Make default" button, shown on ticked models. */
+  defaultControl?: React.ReactNode
 }) {
-  // A div rather than a button: the "keep" card holds a dropdown, and
+  // A div rather than a button: the card can hold a "Make default" button, and
   // interactive elements cannot be nested inside a button.
   return (
     <div
-      role="radio"
-      tabIndex={0}
+      role="checkbox"
+      tabIndex={disabled ? -1 : 0}
       aria-checked={selected}
+      aria-disabled={disabled}
       onClick={onSelect}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return
         if (e.key === ' ' || e.key === 'Enter') {
           e.preventDefault()
           onSelect()
         }
       }}
       className={classNames(
-        'flex w-full cursor-pointer items-start gap-3 rounded-xl border p-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-desert-green',
+        'flex w-full items-start gap-3 rounded-xl border p-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-desert-green',
+        disabled ? 'cursor-default' : 'cursor-pointer',
         selected
           ? 'border-desert-green bg-desert-green-lighter/40 ring-1 ring-desert-green'
           : 'border-border-subtle hover:border-border-default'
@@ -645,11 +760,12 @@ function ModelCard({
     >
       <span
         className={classNames(
-          'mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full border-2',
-          selected ? 'border-desert-green bg-desert-green' : 'border-border-default'
+          'mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-md border-2',
+          selected ? 'border-desert-green bg-desert-green text-white' : 'border-border-default',
+          disabled && 'opacity-70'
         )}
       >
-        {selected && <span className="size-2 rounded-full bg-white" />}
+        {selected && <IconCheck className="size-3.5" stroke={3} />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-2">
@@ -659,10 +775,10 @@ function ModelCard({
               {b.label}
             </span>
           ))}
+          {selected && defaultControl}
         </span>
         <span className="mt-1 block text-sm text-text-secondary">{description}</span>
         {meta && <span className="mt-1 block text-xs text-text-muted">{meta}</span>}
-        {children}
       </span>
     </div>
   )
