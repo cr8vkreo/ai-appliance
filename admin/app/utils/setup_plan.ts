@@ -4,9 +4,9 @@ import { SERVICE_NAMES } from '../../constants/service_names.js'
  * First-run setup plan, and the pure logic that turns it plus live status into
  * what the progress page shows and what it should start next.
  *
- * Shared by the server (which stores the plan and reports status) and the
- * progress page (which works through the plan one app at a time). Kept free of
- * framework imports so both sides, and the unit tests, can use it.
+ * Shared by the server (SetupJob works through the plan one app at a time;
+ * the status endpoint reports it) and the progress page (which only displays
+ * it). Kept free of framework imports so both sides, and the tests, can use it.
  */
 
 export type SetupAppKey = 'ai' | 'library' | 'files' | 'pdf'
@@ -83,10 +83,19 @@ export type SetupPlan = {
   documents: string[]
   /** Documents that could not be uploaded during setup, to report on the progress page. */
   uploadFailures: string[]
+  /** Why starting a step failed, by step key ('svc:…', 'model:…', 'doc:…', 'library'). */
+  errors: Record<string, string>
   createdAt: string
+  /** Set by the runner once every step is ready or failed; cleared by a retry. */
+  finishedAt: string | null
 }
 
-export type ServiceInstallState = { installed: boolean; status: 'idle' | 'installing' | 'error' }
+export type ServiceInstallState = {
+  installed: boolean
+  status: 'idle' | 'installing' | 'error'
+  /** The last install failure, in plain words. */
+  error?: string
+}
 
 export type ModelJobState = 'none' | 'waiting' | 'active' | 'delayed' | 'failed' | 'completed'
 
@@ -193,6 +202,7 @@ export function modelRows(plan: SetupPlan, status: SetupStatus): ModelRow[] {
 export function libraryRow(plan: SetupPlan, status: SetupStatus): LibraryRow | null {
   if (!planHasLibraryContent(plan) || !plan.apps.includes('library')) return null
   if (plan.started.includes(LIBRARY_KEY)) return { state: 'ready' }
+  if (plan.errors[LIBRARY_KEY]) return { state: 'failed' }
   const app = appRows(plan, status).find((r) => r.key === 'library')
   return { state: app?.state === 'failed' ? 'failed' : 'waiting' }
 }
@@ -275,7 +285,8 @@ export function nextActions(plan: SetupPlan, status: SetupStatus): NextAction[] 
   if (
     library?.state === 'ready' &&
     planHasLibraryContent(plan) &&
-    !plan.started.includes(LIBRARY_KEY)
+    !plan.started.includes(LIBRARY_KEY) &&
+    !plan.errors[LIBRARY_KEY]
   ) {
     actions.push({ kind: 'library' })
   }
@@ -286,13 +297,46 @@ export function nextActions(plan: SetupPlan, status: SetupStatus): NextAction[] 
 /** Forget that a failed item was started, so the next pass starts it again. */
 export function retryItem(
   plan: SetupPlan,
-  row: { services?: Array<{ name: string; state: ItemState }>; model?: string; documents?: string[] }
+  row: {
+    services?: Array<{ name: string; state: ItemState }>
+    model?: string
+    documents?: string[]
+    library?: boolean
+  }
 ): SetupPlan {
   const forget = new Set<string>()
   for (const s of row.services ?? []) if (s.state === 'failed') forget.add(svcKey(s.name))
   if (row.model) forget.add(modelKey(row.model))
   for (const source of row.documents ?? []) forget.add(docKey(source))
-  return { ...plan, started: plan.started.filter((k) => !forget.has(k)) }
+  if (row.library) forget.add(LIBRARY_KEY)
+  const errors = Object.fromEntries(Object.entries(plan.errors).filter(([k]) => !forget.has(k)))
+  return { ...plan, started: plan.started.filter((k) => !forget.has(k)), errors, finishedAt: null }
+}
+
+export type RetryTarget =
+  | { kind: 'app'; app: SetupAppKey }
+  | { kind: 'model'; model: string }
+  | { kind: 'documents' }
+  | { kind: 'library' }
+
+/**
+ * Apply a Retry from the progress page. A failed library row is retried by
+ * retrying the library app when the app is what failed, otherwise by starting
+ * the downloads again.
+ */
+export function applyRetry(plan: SetupPlan, status: SetupStatus, target: RetryTarget): SetupPlan {
+  switch (target.kind) {
+    case 'app':
+      return retryItem(plan, { services: appRows(plan, status).find((r) => r.key === target.app)?.services })
+    case 'model':
+      return retryItem(plan, { model: target.model })
+    case 'documents':
+      return retryItem(plan, { documents: documentsRow(plan, status)?.failed ?? [] })
+    case 'library': {
+      const app = appRows(plan, status).find((r) => r.key === 'library')
+      return app?.state === 'failed' ? retryItem(plan, { services: app.services }) : retryItem(plan, { library: true })
+    }
+  }
 }
 
 export function isSetupDone(plan: SetupPlan, status: SetupStatus): boolean {
@@ -324,7 +368,9 @@ export function parseSetupPlan(raw: string | null | undefined): SetupPlan | null
       started: Array.isArray(p.started) ? p.started : [],
       documents: Array.isArray(p.documents) ? p.documents.filter((d: unknown) => typeof d === 'string') : [],
       uploadFailures: Array.isArray(p.uploadFailures) ? p.uploadFailures : [],
+      errors: p.errors && typeof p.errors === 'object' && !Array.isArray(p.errors) ? p.errors : {},
       createdAt: typeof p.createdAt === 'string' ? p.createdAt : new Date().toISOString(),
+      finishedAt: typeof p.finishedAt === 'string' ? p.finishedAt : null,
     }
   } catch {
     return null

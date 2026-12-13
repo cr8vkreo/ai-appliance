@@ -10,6 +10,7 @@ import { CheckServiceUpdatesJob } from '#jobs/check_service_updates_job'
 import { AutoUpdateJob } from '#jobs/auto_update_job'
 import { AppAutoUpdateJob } from '#jobs/app_auto_update_job'
 import { ContentAutoUpdateJob } from '#jobs/content_auto_update_job'
+import { SetupJob } from '#jobs/setup_job'
 import { stallOptionsForQueue, type StallOptions } from '../../app/utils/queue_stall_options.js'
 
 export default class QueueWork extends BaseCommand {
@@ -163,6 +164,11 @@ export default class QueueWork extends BaseCommand {
     await AppAutoUpdateJob.schedule()
     await ContentAutoUpdateJob.schedule()
 
+    // Carry on an unfinished first-run setup (e.g. after a restart).
+    await SetupJob.ensureRunningIfPending().catch((error) =>
+      this.logger.error(`Could not resume first-run setup: ${error.message}`)
+    )
+
     // Safety net: log unhandled rejections instead of crashing the worker process.
     // Individual job errors are already caught by BullMQ; this catches anything that
     // escapes (e.g. a fire-and-forget promise in a callback that rejects unexpectedly).
@@ -193,6 +199,7 @@ export default class QueueWork extends BaseCommand {
     handlers.set(AutoUpdateJob.key, new AutoUpdateJob())
     handlers.set(AppAutoUpdateJob.key, new AppAutoUpdateJob())
     handlers.set(ContentAutoUpdateJob.key, new ContentAutoUpdateJob())
+    handlers.set(SetupJob.key, new SetupJob())
 
     queues.set(RunDownloadJob.key, RunDownloadJob.queue)
     queues.set(DownloadModelJob.key, DownloadModelJob.queue)
@@ -202,6 +209,7 @@ export default class QueueWork extends BaseCommand {
     queues.set(AutoUpdateJob.key, AutoUpdateJob.queue)
     queues.set(AppAutoUpdateJob.key, AppAutoUpdateJob.queue)
     queues.set(ContentAutoUpdateJob.key, ContentAutoUpdateJob.queue)
+    queues.set(SetupJob.key, SetupJob.queue)
 
     return [handlers, queues]
   }
@@ -215,6 +223,7 @@ export default class QueueWork extends BaseCommand {
     return stallOptionsForQueue(queueName, {
       embedFile: EmbedFileJob.queue,
       download: RunDownloadJob.queue,
+      setup: SetupJob.queue,
     })
   }
 
@@ -228,6 +237,7 @@ export default class QueueWork extends BaseCommand {
       [DownloadModelJob.queue]: 2, // Lower concurrency for resource-intensive model downloads
       [EmbedFileJob.queue]: 2, // Lower concurrency for embedding jobs, can be resource intensive
       [CheckUpdateJob.queue]: 1, // No need to run more than one update check at a time
+      [SetupJob.queue]: 1, // One setup runner; it installs apps one at a time
       default: 3,
     }
 

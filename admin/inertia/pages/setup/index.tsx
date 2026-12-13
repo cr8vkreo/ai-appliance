@@ -31,7 +31,7 @@ import { SERVICE_NAMES } from '../../../constants/service_names'
 import type { ApplianceModel } from '../../../constants/appliance_models'
 import type { ServiceSlim } from '../../../types/services'
 import type { CategoryWithStatus, SpecTier } from '../../../types/collections'
-import { SETUP_APPS, type SetupAppKey, type SetupPlan } from '../../../app/utils/setup_plan'
+import { SETUP_APPS, type SetupAppKey } from '../../../app/utils/setup_plan'
 
 type ModelOption = ApplianceModel & { recommended: boolean; fits: boolean; installed: boolean }
 
@@ -66,8 +66,8 @@ const EMBEDDING_MODEL_BYTES = 0.3 * GB
 /**
  * First-run setup: choose apps, AI models, documents and optional library
  * content. Nothing is installed here: Finish saves the plan, uploads the
- * documents and hands over to the progress page, which installs the apps one
- * at a time and reports each result.
+ * documents and starts setup on the appliance, which installs the apps one at
+ * a time in the background; the progress page shows each result.
  */
 export default function Setup({
   services,
@@ -239,8 +239,8 @@ export default function Setup({
         else uploadFailures.push(file.name)
       }
 
-      const plan: SetupPlan = {
-        version: 1,
+      setFinishing('Starting setup…')
+      const error = await api.createSetupPlan({
         apps: SETUP_APPS.filter((a) => apps.has(a.key)).map((a) => a.key),
         remoteAi: useRemote,
         models: modelsToDownload.map((m) => m.model),
@@ -248,13 +248,11 @@ export default function Setup({
           wikipedia: wikipediaOption?.id ?? null,
           tiers: chosenTiers.map(([category, tier]) => ({ category, tier: tier.slug })),
         },
-        started: [],
         documents,
         uploadFailures,
-        createdAt: new Date().toISOString(),
-      }
-      if (!(await api.saveSetupPlan(plan))) {
-        setFinishError('Your choices could not be saved. Check that the appliance is running and try again.')
+      })
+      if (error) {
+        setFinishError(error)
         return
       }
 

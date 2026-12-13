@@ -168,12 +168,19 @@ export class RagService {
       const collectionExists = collections.collections.some((col) => col.name === collectionName)
 
       if (!collectionExists) {
-        await this.qdrant!.createCollection(collectionName, {
-          vectors: {
-            size: dimensions,
-            distance: 'Cosine',
-          },
-        })
+        try {
+          await this.qdrant!.createCollection(collectionName, {
+            vectors: {
+              size: dimensions,
+              distance: 'Cosine',
+            },
+          })
+        } catch (error: any) {
+          // Two jobs can find the collection missing at the same moment (on a new
+          // install the built-in guides and the first upload are embedded together).
+          // The loser gets 409 Conflict: the collection exists, which is the goal.
+          if (error?.status !== 409 && !/conflict|already exists/i.test(String(error?.message))) throw error
+        }
       }
 
       // Create payload indexes for faster filtering (idempotent — Qdrant ignores duplicates)

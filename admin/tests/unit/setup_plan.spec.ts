@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import {
   LIBRARY_KEY,
+  applyRetry,
   appRows,
   docKey,
   documentsRow,
@@ -31,7 +32,9 @@ function plan(overrides: Partial<SetupPlan> = {}): SetupPlan {
     started: [],
     documents: [],
     uploadFailures: [],
+    errors: {},
     createdAt: '2026-12-13T00:00:00.000Z',
+    finishedAt: null,
     ...overrides,
   }
 }
@@ -235,4 +238,46 @@ test('documents already read (AI installed before setup) need nothing more', () 
   const s = status({ [QDRANT]: ready, [OLLAMA]: ready }, { aiReady: true, documents: { [doc]: { state: 'indexed' } } })
   assert.equal(documentsRow(p, s)!.state, 'ready')
   assert.deepEqual(nextActions(p, s), [])
+})
+
+test('applyRetry clears the error and the finished mark so the runner picks the step up again', () => {
+  const p = plan({
+    apps: ['ai', 'library'],
+    started: [svcKey(QDRANT), svcKey(OLLAMA), svcKey(KIWIX)],
+    errors: { [svcKey(KIWIX)]: 'name taken' },
+    finishedAt: '2026-12-13T01:00:00.000Z',
+  })
+  const s = status({ [QDRANT]: ready, [OLLAMA]: ready, [KIWIX]: failed }, { aiReady: true })
+  const next = applyRetry(p, s, { kind: 'app', app: 'library' })
+  assert.deepEqual(next.started, [svcKey(QDRANT), svcKey(OLLAMA)])
+  assert.deepEqual(next.errors, {})
+  assert.equal(next.finishedAt, null)
+  assert.deepEqual(nextActions(next, s)[0], { kind: 'install', service: KIWIX })
+})
+
+test('a library download that could not start is failed, not retried in a loop, until Retry', () => {
+  const p = plan({
+    apps: ['ai', 'library'],
+    models: [],
+    library: { wikipedia: 'top-mini', tiers: [] },
+    started: [svcKey(QDRANT), svcKey(OLLAMA), svcKey(KIWIX)],
+    errors: { [LIBRARY_KEY]: 'catalog unreachable' },
+  })
+  const s = status({ [QDRANT]: ready, [OLLAMA]: ready, [KIWIX]: ready }, { aiReady: true })
+  assert.equal(libraryRow(p, s)!.state, 'failed')
+  assert.deepEqual(nextActions(p, s), [])
+  const next = applyRetry(p, s, { kind: 'library' })
+  assert.deepEqual(nextActions(next, s), [{ kind: 'library' }])
+})
+
+test('retrying the library row retries the library app when that is what failed', () => {
+  const p = plan({
+    apps: ['ai', 'library'],
+    models: [],
+    library: { wikipedia: 'top-mini', tiers: [] },
+    started: [svcKey(QDRANT), svcKey(OLLAMA), svcKey(KIWIX)],
+  })
+  const s = status({ [QDRANT]: ready, [OLLAMA]: ready, [KIWIX]: failed }, { aiReady: true })
+  assert.equal(libraryRow(p, s)!.state, 'failed')
+  assert.ok(!applyRetry(p, s, { kind: 'library' }).started.includes(svcKey(KIWIX)))
 })

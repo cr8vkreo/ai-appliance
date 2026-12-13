@@ -981,6 +981,11 @@ export class SystemService {
         // Without this they are marked not-installed on the next sync and vanish.
         if (service.is_link_tile) continue
 
+        // An install in progress (or one interrupted by a restart) owns its
+        // container until it finishes or DockerService.recoverInterruptedInstalls()
+        // resolves it; adopting a half-built container here would hide that.
+        if (service.installation_status === 'installing') continue
+
         const containerExists = serviceStatusList.find(
           (s) => s.service_name === service.service_name
         )

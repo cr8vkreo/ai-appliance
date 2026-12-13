@@ -3,10 +3,9 @@ import { ZimService } from '#services/zim_service'
 import { OllamaService } from '#services/ollama_service'
 import { CollectionManifestService } from '#services/collection_manifest_service'
 import KVStore from '#models/kv_store'
-import Service from '#models/service'
-import KbIngestState from '#models/kb_ingest_state'
-import { DownloadModelJob } from '#jobs/download_model_job'
-import { setupPlanValidator } from '#validators/setup'
+import { createSetupPlanValidator, setupRetryValidator } from '#validators/setup'
+import { SetupService } from '#services/setup_service'
+import { SetupJob } from '#jobs/setup_job'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import logger from '@adonisjs/core/services/logger'
@@ -18,13 +17,7 @@ import {
   recommendModel,
   type HardwareProfile,
 } from '../utils/model_recommendation.js'
-import {
-  SETUP_APPS,
-  parseSetupPlan,
-  type ModelJobState,
-  type ServiceInstallState,
-  type SetupStatus,
-} from '../utils/setup_plan.js'
+import { parseSetupPlan, type RetryTarget } from '../utils/setup_plan.js'
 
 /** First-run setup: choose an AI model, add documents, optionally add library content. */
 @inject()
@@ -87,73 +80,40 @@ export default class EasySetupController {
     })
   }
 
-  /** Save the plan chosen in setup, or the progress page's updated copy of it. */
-  async savePlan({ request }: HttpContext) {
-    const plan = await request.validateUsing(setupPlanValidator)
-    await KVStore.setValue('setup.plan', JSON.stringify(plan))
+  /** Finish in the setup page: store the plan and start the server-side runner. */
+  async createPlan({ request }: HttpContext) {
+    const choices = await request.validateUsing(createSetupPlanValidator)
+    const plan = await new SetupService().createPlan(choices)
+    await SetupJob.ensureRunning()
+    return { success: true, plan }
+  }
+
+  /** Retry a failed step from the progress page. */
+  async retry({ request, response }: HttpContext) {
+    const target = await request.validateUsing(setupRetryValidator)
+    const plan = await new SetupService().retry(target as RetryTarget)
+    if (!plan) return response.status(404).send({ success: false, message: 'There is no setup in progress.' })
+    await SetupJob.ensureRunning()
     return { success: true }
   }
 
   /**
-   * Live state for the progress page: each setup app's install state, whether
-   * the AI engine answers, and the download state of each planned model.
-   * Read from the database and the job queue, so it survives page reloads.
+   * Live state for the progress page, which only displays it: the plan with
+   * what has started and any errors, each app's install state, whether the AI
+   * engine answers, and each model's and document's progress. All read from the
+   * database, Redis and the job queue, so it survives reloads and restarts.
    */
-  async status({}: HttpContext): Promise<SetupStatus> {
-    const plan = parseSetupPlan(await KVStore.getValue('setup.plan'))
-    const names = [...new Set(SETUP_APPS.flatMap((a) => a.services))]
-    const rows = await Service.query().whereIn('service_name', names)
-
-    const services: Record<string, ServiceInstallState> = {}
-    for (const name of names) {
-      const row = rows.find((r) => r.service_name === name)
-      services[name] = {
-        installed: Boolean(row?.installed),
-        status: (row?.installation_status as ServiceInstallState['status']) ?? 'idle',
-      }
+  async status({}: HttpContext) {
+    const setup = new SetupService()
+    const plan = await setup.getPlan()
+    const status = await setup.getStatus(plan)
+    let runnerActive = await SetupJob.isRunning()
+    // Self-healing: an unfinished plan always has a runner.
+    if (plan && !plan.finishedAt && !runnerActive) {
+      await SetupJob.ensureRunning()
+      runnerActive = true
     }
-
-    let aiReady = false
-    let installedModels: string[] = []
-    if (services[SERVICE_NAMES.OLLAMA]?.installed) {
-      try {
-        installedModels = (await this.ollamaService.getModels()).map((m) => m.name)
-        aiReady = true
-      } catch {
-        // Not answering yet: the container is still starting.
-      }
-    }
-
-    const models: SetupStatus['models'] = {}
-    for (const model of plan?.models ?? []) {
-      let job: ModelJobState = 'none'
-      let error: string | undefined
-      try {
-        const record = await DownloadModelJob.getByModelName(model)
-        if (record) {
-          const state = await record.getState()
-          job = (['waiting', 'active', 'delayed', 'failed', 'completed'] as const).includes(state as any)
-            ? (state as ModelJobState)
-            : state === 'prioritized' || state === 'waiting-children'
-              ? 'waiting'
-              : 'none'
-          error = record.failedReason || undefined
-        }
-      } catch (e) {
-        logger.warn(`[Setup] Could not read the download job for ${model}: ${(e as Error).message}`)
-      }
-      models[model] = { installed: installedModels.includes(model), job, error }
-    }
-
-    const documents: SetupStatus['documents'] = {}
-    if (plan && plan.documents.length > 0) {
-      const states = await KbIngestState.query().whereIn('file_path', plan.documents)
-      for (const row of states) {
-        documents[row.file_path] = { state: row.state, error: row.last_error ?? undefined }
-      }
-    }
-
-    return { services, aiReady, models, documents }
+    return { plan, status, runnerActive }
   }
 
   async listCuratedCategories({}: HttpContext) {

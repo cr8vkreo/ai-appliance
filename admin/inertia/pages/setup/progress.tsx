@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Head, Link } from '@inertiajs/react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -29,10 +29,8 @@ import {
   libraryRow,
   modelKey,
   modelRows,
-  nextActions,
-  retryItem,
   svcKey,
-  type AppRow,
+  type RetryTarget,
   type ItemState,
   type SetupPlan,
 } from '../../../app/utils/setup_plan'
@@ -51,113 +49,29 @@ const SERVICE_LABELS: Record<string, string> = {
 }
 
 /**
- * After first-run setup: installs the chosen apps one at a time, then starts
- * model and library downloads once what they need is ready. Every step's
- * result is checked and shown, with Retry for anything that failed.
- *
- * The plan and what has been started are stored on the server, so closing
- * this page and coming back carries on where it left off.
+ * After first-run setup: shows the appliance working through the plan. The
+ * work itself runs on the server (SetupJob), one app at a time, and carries on
+ * whether or not this page is open. This page only displays the status and
+ * sends Retry clicks.
  */
 export default function SetupProgress({ plan: initialPlan, modelTitles }: Props) {
   const { isOnline } = useInternetStatus()
   const installActivity = useServiceInstallationActivity()
   const { downloads: modelDownloads } = useOllamaModelDownloads()
+  const [retryError, setRetryError] = useState(false)
 
-  const [plan, setPlan] = useState<SetupPlan | null>(initialPlan)
-  const planRef = useRef(plan)
-  planRef.current = plan
-  // Errors returned when starting a step. Install failures that happen later,
-  // inside the background install, come from the activity feed instead.
-  const [startErrors, setStartErrors] = useState<Record<string, string>>({})
-  const [libraryError, setLibraryError] = useState<string | null>(null)
-  const [saveError, setSaveError] = useState(false)
-  const working = useRef(false)
-
-  const { data: status, refetch } = useQuery({
+  const { data, refetch } = useQuery({
     queryKey: ['setup-status'],
     queryFn: async () => (await api.getSetupStatus()) ?? null,
     refetchInterval: 3000,
-    enabled: plan !== null,
   })
+  // The plan is updated on the server as steps start; before the first poll,
+  // show the copy the page was rendered with.
+  const plan: SetupPlan | null = data ? data.plan : initialPlan
+  const status = data?.status
 
-  const savePlan = useCallback(async (next: SetupPlan) => {
-    planRef.current = next
-    setPlan(next)
-    setSaveError(!(await api.saveSetupPlan(next)))
-  }, [])
-
-  const markStarted = useCallback(
-    (keys: string[]) => {
-      const current = planRef.current!
-      return savePlan({ ...current, started: [...new Set([...current.started, ...keys])] })
-    },
-    [savePlan]
-  )
-
-  // Work through the plan: whenever fresh status arrives, start whatever is due.
-  useEffect(() => {
-    if (!plan || !status || working.current) return
-    const actions = nextActions(plan, status).filter((a) => a.kind !== 'library' || !libraryError)
-    if (actions.length === 0) return
-
-    working.current = true
-    ;(async () => {
-      try {
-        for (const action of actions) {
-          if (action.kind === 'install') {
-            // Recorded after the request (which marks the app as installing on
-            // the server), so the status poll never sees a started-but-idle app.
-            // The `working` lock stops a second tick from starting it meanwhile.
-            const res = await api.installService(action.service)
-            await markStarted([svcKey(action.service)])
-            if (!res?.success) {
-              setStartErrors((e) => ({
-                ...e,
-                [svcKey(action.service)]: res?.message || 'The install could not be started.',
-              }))
-            }
-          } else if (action.kind === 'models') {
-            for (const model of action.models) {
-              const res = await api.downloadModel(model)
-              if (!res?.success) {
-                setStartErrors((e) => ({
-                  ...e,
-                  [modelKey(model)]: res?.message || 'The download could not be started.',
-                }))
-              }
-            }
-            await markStarted(action.models.map(modelKey))
-          } else if (action.kind === 'documents') {
-            // Uploaded before the AI engine existed, so reading them was skipped:
-            // queue them again now that it is ready.
-            for (const source of action.sources) {
-              const res = await api.embedSingleRAGFile(source)
-              if (!res) setStartErrors((e) => ({ ...e, [docKey(source)]: 'Could not send it to the AI.' }))
-            }
-            await markStarted(action.sources.map(docKey))
-          } else if (action.kind === 'library') {
-            const error = await startLibraryDownloads(planRef.current!)
-            if (error) setLibraryError(error)
-            else await markStarted([LIBRARY_KEY])
-          }
-        }
-      } finally {
-        working.current = false
-        refetch()
-      }
-    })()
-  }, [plan, status, libraryError, markStarted, refetch])
-
-  const retry = async (row: { services?: AppRow['services']; model?: string; documents?: string[] }) => {
-    const next = retryItem(planRef.current!, row)
-    setStartErrors((e) => {
-      const copy = { ...e }
-      for (const s of row.services ?? []) delete copy[svcKey(s.name)]
-      if (row.model) delete copy[modelKey(row.model)]
-      for (const source of row.documents ?? []) delete copy[docKey(source)]
-      return copy
-    })
-    await savePlan(next)
+  const retry = async (target: RetryTarget) => {
+    setRetryError(!(await api.retrySetupStep(target)))
     refetch()
   }
 
@@ -181,27 +95,25 @@ export default function SetupProgress({ plan: initialPlan, modelTitles }: Props)
   const models = status ? modelRows(plan, status) : []
   const libraryState = status ? libraryRow(plan, status) : null
   const docs = status ? documentsRow(plan, status) : null
-  const done = status ? isSetupDone(plan, status) && !libraryError : false
+  const done = status ? isSetupDone(plan, status) : false
   const anyFailed =
     apps.some((r) => r.state === 'failed') ||
     models.some((r) => r.state === 'failed') ||
     docs?.state === 'failed' ||
-    Boolean(libraryError)
+    libraryState?.state === 'failed'
 
-  // The most recent install error broadcast for a service, if any.
-  const installError = (service: string) => {
-    const last = [...installActivity].reverse().find((a) => a.service_name === service)
-    // The broadcast starts "Error installing service nomad_x: "; the row already says which app.
-    return last?.type === 'error' ? last.message.replace(/^Error installing service \S+:\s*/, '') : undefined
-  }
+  // Why a step failed: an error from starting it (stored in the plan), else the
+  // install's own failure message (stored on the server by the installer).
+  const serviceError = (service: string) =>
+    plan.errors[svcKey(service)] || status?.services[service]?.error
 
   return (
     <Shell isOnline={isOnline}>
-      {saveError && (
+      {retryError && (
         <Alert
           type="warning"
-          title="Progress could not be saved"
-          message="Setup carries on, but if you leave this page it may not remember what has already started."
+          title="Retry did not reach the appliance"
+          message="Check that the appliance is running, then click Retry again."
           className="mt-6"
         />
       )}
@@ -228,7 +140,7 @@ export default function SetupProgress({ plan: initialPlan, modelTitles }: Props)
             const active = row.services.find((s) => s.state === 'installing')
             const failed = row.services.find((s) => s.state === 'failed')
             const error = failed
-              ? startErrors[svcKey(failed.name)] || installError(failed.name) || 'The install stopped before finishing.'
+              ? serviceError(failed.name) || 'The install stopped before finishing.'
               : undefined
             const detail =
               row.state === 'installing'
@@ -251,7 +163,7 @@ export default function SetupProgress({ plan: initialPlan, modelTitles }: Props)
                 state={row.state}
                 detail={detail}
                 error={error}
-                onRetry={() => retry({ services: row.services })}
+                onRetry={() => retry({ kind: 'app', app: row.key })}
               />
             )
           })}
@@ -267,7 +179,7 @@ export default function SetupProgress({ plan: initialPlan, modelTitles }: Props)
               {models.map((row) => {
                 const progress = modelDownloads.find((d) => d.model === row.model)
                 const percent = progress && progress.percent >= 0 ? Math.min(100, Math.round(progress.percent)) : null
-                const error = startErrors[modelKey(row.model)] || row.error || progress?.error
+                const error = plan.errors[modelKey(row.model)] || row.error || progress?.error
                 return (
                   <StatusRow
                     key={row.model}
@@ -289,7 +201,7 @@ export default function SetupProgress({ plan: initialPlan, modelTitles }: Props)
                     percent={row.state === 'installing' ? percent : null}
                     labels={{ installing: 'Downloading' }}
                     error={row.state === 'failed' ? error || 'The download did not finish.' : undefined}
-                    onRetry={() => retry({ model: row.model })}
+                    onRetry={() => retry({ kind: 'model', model: row.model })}
                   />
                 )
               })}
@@ -303,18 +215,15 @@ export default function SetupProgress({ plan: initialPlan, modelTitles }: Props)
             <ul className="space-y-2">
               <StatusRow
                 title="Library downloads"
-                state={libraryError ? 'failed' : libraryState.state}
+                state={libraryState.state}
                 labels={{ ready: 'Started' }}
                 detail={
                   libraryState.state === 'ready'
                     ? 'Started. Large downloads continue in the background; progress is below.'
                     : 'Waiting for the Offline Library app'
                 }
-                error={libraryError ?? (libraryState.state === 'failed' ? 'The Offline Library app did not install.' : undefined)}
-                onRetry={() => {
-                  if (libraryError) setLibraryError(null)
-                  else retry({ services: apps.find((r) => r.key === 'library')?.services })
-                }}
+                error={plan.errors[LIBRARY_KEY] ?? 'The Offline Library app did not install.'}
+                onRetry={() => retry({ kind: 'library' })}
               />
             </ul>
             <ActiveDownloads filetype="zim" withHeader />
@@ -342,12 +251,12 @@ export default function SetupProgress({ plan: initialPlan, modelTitles }: Props)
                           : undefined
                   }
                   error={
-                    docs.failed.map((source) => startErrors[docKey(source)]).find(Boolean) ||
+                    docs.failed.map((source) => plan.errors[docKey(source)]).find(Boolean) ||
                     docs.error ||
                     'The AI could not read them.'
                   }
                   labels={{ installing: 'Reading' }}
-                  onRetry={() => retry({ documents: docs.failed })}
+                  onRetry={() => retry({ kind: 'documents' })}
                 />
               </ul>
             )}
@@ -376,20 +285,6 @@ export default function SetupProgress({ plan: initialPlan, modelTitles }: Props)
   )
 }
 
-/** Start the chosen Wikipedia edition and collection downloads; returns an error message on failure. */
-async function startLibraryDownloads(plan: SetupPlan): Promise<string | null> {
-  const failures: string[] = []
-  if (plan.library.wikipedia) {
-    const res = await api.selectWikipedia(plan.library.wikipedia)
-    if (!res?.success) failures.push(res?.message || 'Wikipedia')
-  }
-  for (const { category, tier } of plan.library.tiers) {
-    const res = await api.downloadCategoryTier(category, tier)
-    if (!res) failures.push(category)
-  }
-  return failures.length > 0 ? `Some downloads could not be started: ${failures.join(', ')}.` : null
-}
-
 function Shell({ isOnline, children }: { isOnline: boolean; children: React.ReactNode }) {
   return (
     <AppLayout quickChat={false}>
@@ -397,8 +292,8 @@ function Shell({ isOnline, children }: { isOnline: boolean; children: React.Reac
       <div className="mx-auto max-w-4xl px-6 py-8">
         <h1 className="text-2xl font-semibold text-text-primary">Setting up your appliance</h1>
         <p className="mt-1 text-text-secondary">
-          Keep this page open until the apps show Ready. Downloads continue in the background after
-          that, and if you leave early, setup carries on when you come back here.
+          Setup runs on the appliance itself: you can close this page or the browser, and it
+          carries on. Come back any time to see progress or retry anything that failed.
         </p>
         {!isOnline && (
           <Alert

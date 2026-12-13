@@ -1,5 +1,11 @@
 import axios, { AxiosError, AxiosInstance } from 'axios'
-import type { SetupPlan, SetupStatus } from '../../app/utils/setup_plan'
+import type { RetryTarget, SetupPlan, SetupStatus } from '../../app/utils/setup_plan'
+
+export type SetupChoices = Pick<
+  SetupPlan,
+  'apps' | 'remoteAi' | 'models' | 'library' | 'documents' | 'uploadFailures'
+>
+export type SetupStatusResponse = { plan: SetupPlan | null; status: SetupStatus; runnerActive: boolean }
 import {
   ListCatalogLanguagesResponse,
   ListRemoteZimFilesResponse,
@@ -604,9 +610,9 @@ class API {
   }
 
   /** Polled by the setup progress page; quiet on failure (no error toast every few seconds). */
-  async getSetupStatus(): Promise<SetupStatus | undefined> {
+  async getSetupStatus(): Promise<SetupStatusResponse | undefined> {
     try {
-      const response = await this.client.get<SetupStatus>('/setup/status')
+      const response = await this.client.get<SetupStatusResponse>('/setup/status')
       return response.data
     } catch (error) {
       console.warn('Could not read setup status', error)
@@ -614,12 +620,25 @@ class API {
     }
   }
 
-  async saveSetupPlan(plan: SetupPlan): Promise<boolean> {
+  /** Start first-run setup on the server. Returns an error message, or null on success. */
+  async createSetupPlan(choices: SetupChoices): Promise<string | null> {
     try {
-      await this.client.put('/setup/plan', plan)
+      await this.client.post('/setup/plan', choices)
+      return null
+    } catch (error) {
+      console.error('Could not start setup', error)
+      return error instanceof AxiosError && error.response?.data?.message
+        ? String(error.response.data.message)
+        : 'Your choices could not be saved. Check that the appliance is running and try again.'
+    }
+  }
+
+  async retrySetupStep(target: RetryTarget): Promise<boolean> {
+    try {
+      await this.client.post('/setup/retry', target)
       return true
     } catch (error) {
-      console.error('Could not save the setup plan', error)
+      console.error('Could not retry the setup step', error)
       return false
     }
   }

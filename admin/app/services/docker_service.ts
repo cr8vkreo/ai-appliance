@@ -19,6 +19,7 @@ import { randomBytes } from 'node:crypto'
 import KVStore from '#models/kv_store'
 import { BROADCAST_CHANNELS } from '../../constants/broadcast.js'
 import { findPortConflict } from '../utils/docker_errors.js'
+import { INSTALL_ATTEMPT_LABEL, InstallTracker, type InstallAttempt } from './install_tracker.js'
 import { KIWIX_LIBRARY_CMD } from '../../constants/kiwix.js'
 import { DEFAULT_OLLAMA_CONTEXT_LENGTH } from '../../constants/ollama.js'
 import { withLogRotation } from '../utils/log_rotation.js'
@@ -623,6 +624,9 @@ export class DockerService {
     service: Service & { dependencies?: Service[] },
     containerConfig: any
   ): Promise<void> {
+    // Every container this attempt creates is labelled with its id, so a failure
+    // cleans up only what this attempt made (see InstallTracker).
+    const attempt = await InstallTracker.begin(service.service_name)
     try {
       this._broadcast(service.service_name, 'initializing', '')
 
@@ -664,6 +668,12 @@ export class DockerService {
             )
           }
         }
+      }
+
+      // Never take over or replace a container we did not create in this attempt:
+      // it may be a working app whose record was lost, or someone else's.
+      if (await this._checkIfServiceContainerExists(service.service_name)) {
+        throw new ContainerNameTakenError(service.service_name)
       }
 
       const imageExists = await this._checkImageExists(service.container_image)
@@ -834,6 +844,7 @@ export class DockerService {
           ...(containerConfig?.Labels ?? {}),
           'com.docker.compose.project': 'project-nomad-managed',
           'io.project-nomad.managed': 'true',
+          ...attempt.labels,
         },
         ...(containerConfig?.User && { User: containerConfig.User }),
         HostConfig: hostConfig,
@@ -951,20 +962,26 @@ export class DockerService {
         })
       }
 
+      await attempt.end()
       this._broadcast(
         service.service_name,
         'completed',
         `Service ${service.service_name} installation completed successfully.`
       )
     } catch (error: any) {
-      const friendly = this._humanizeDockerError(error, service.service_name)
+      const friendly =
+        error instanceof ContainerNameTakenError
+          ? error.message
+          : this._humanizeDockerError(error, service.service_name)
       this._broadcast(
         service.service_name,
         'error',
         `Error installing service ${service.service_name}: ${friendly}`
       )
-      // Mark install as failed and cleanup
-      await this._cleanupFailedInstallation(service.service_name)
+      await InstallTracker.setError(service.service_name, friendly)
+      // Mark install as failed and remove only what this attempt created
+      await this._cleanupFailedInstallation(service.service_name, attempt.id)
+      await attempt.end()
       throw new Error(`Failed to install service ${service.service_name}: ${friendly}`)
     }
   }
@@ -1000,6 +1017,63 @@ export class DockerService {
         message: `Failed to remove service ${serviceName} container. Check server logs for details.`,
       }
     }
+  }
+
+  /** Remove the container with this name only if this install attempt created it. */
+  private async _removeContainerFromAttempt(serviceName: string, attemptId: string): Promise<void> {
+    try {
+      const containers = await this.docker.listContainers({ all: true })
+      const container = containers.find((c) => c.Names.includes(`/${serviceName}`))
+      if (!container) return
+      if (container.Labels?.[INSTALL_ATTEMPT_LABEL] !== attemptId) {
+        logger.info(
+          `[DockerService] Left container ${serviceName} untouched: it was not created by the failed install.`
+        )
+        return
+      }
+      await this.docker.getContainer(container.Id).remove({ force: true })
+      logger.info(`[DockerService] Removed the partly installed container ${serviceName}.`)
+    } catch (error: any) {
+      logger.error(`[DockerService] Could not remove the partly installed ${serviceName}: ${error.message}`)
+    }
+  }
+
+  /**
+   * Recover apps stuck on "installing" because the process doing the install
+   * died (typically the appliance or the admin container restarted). An install
+   * renews a lease every few seconds; a stuck app with no lease, untouched for a
+   * while, is marked failed so the user sees Retry. A container that attempt
+   * had already created is removed, since it was never finished.
+   */
+  async recoverInterruptedInstalls(): Promise<string[]> {
+    const recovered: string[] = []
+    const stuck = await Service.query().where('installation_status', 'installing')
+    const cutoff = Date.now() - 90_000
+    for (const service of stuck) {
+      const name = service.service_name
+      if (this.activeInstallations.has(name)) continue
+      if (await InstallTracker.hasLease(name)) continue
+      if (service.updated_at && service.updated_at.toMillis() > cutoff) continue
+
+      const attemptId = await InstallTracker.currentAttempt(name)
+      if (attemptId && !service.installed) await this._removeContainerFromAttempt(name, attemptId)
+      await InstallTracker.forgetAttempt(name)
+
+      if (service.installed) {
+        service.installation_status = 'idle'
+      } else {
+        service.installation_status = 'error'
+        const message =
+          'The install was interrupted, most likely because the appliance restarted. Click Retry to install it again.'
+        await InstallTracker.setError(name, message)
+        this._broadcast(name, 'error', `Error installing service ${name}: ${message}`)
+      }
+      await service.save()
+      this.invalidateServicesStatusCache()
+      recovered.push(name)
+      logger.warn(`[DockerService] Recovered interrupted install of ${name}.`)
+    }
+    return recovered
   }
 
   private async _runPreinstallActions__KiwixServe(): Promise<void> {
@@ -1069,8 +1143,15 @@ export class DockerService {
     }
   }
 
-  private async _cleanupFailedInstallation(serviceName: string): Promise<void> {
+  /**
+   * Mark a failed install and remove the container it left behind. Only a
+   * container labelled with this install attempt's id is removed: one that just
+   * has the same name (a working app, or one made outside this appliance) is
+   * left alone. Without an attempt id, nothing is removed.
+   */
+  private async _cleanupFailedInstallation(serviceName: string, attemptId?: string): Promise<void> {
     try {
+      attemptId ??= (await InstallTracker.currentAttempt(serviceName)) ?? undefined
       const service = await Service.query().where('service_name', serviceName).first()
       if (service) {
         if (service.is_custom) {
@@ -1085,8 +1166,7 @@ export class DockerService {
       }
       this.activeInstallations.delete(serviceName)
 
-      // Ensure any partially created container is removed
-      await this._removeServiceContainer(serviceName)
+      if (attemptId) await this._removeContainerFromAttempt(serviceName, attemptId)
 
       logger.info(`[DockerService] Cleaned up failed installation for ${serviceName}`)
     } catch (error: any) {
@@ -1132,6 +1212,7 @@ export class DockerService {
     }
 
     this.activeInstallations.add(SERVICE_NAMES.KIWIX)
+    let attempt: InstallAttempt | null = null
 
     try {
       // Step 1: Build/update the XML from current disk state
@@ -1174,9 +1255,11 @@ export class DockerService {
       // Step 4: Recreate container directly (skipping _createContainer to avoid re-downloading
       // the bootstrap ZIM — ZIM files already exist on disk)
       this._broadcast(SERVICE_NAMES.KIWIX, 'migrating', 'Recreating kiwix container with library mode config...')
+      attempt = await InstallTracker.begin(SERVICE_NAMES.KIWIX)
       const newContainer = await this.docker.createContainer({
         Image: service.container_image,
         name: service.service_name,
+        Labels: attempt.labels,
         HostConfig: await this._withLogRotation(containerConfig?.HostConfig ?? {}),
         ...(containerConfig?.ExposedPorts && { ExposedPorts: containerConfig.ExposedPorts }),
         Cmd: KIWIX_LIBRARY_CMD.split(' '),
@@ -1196,11 +1279,13 @@ export class DockerService {
       await service.save()
       this.activeInstallations.delete(SERVICE_NAMES.KIWIX)
 
+      await attempt.end()
       this._broadcast(SERVICE_NAMES.KIWIX, 'migrated', 'Kiwix successfully migrated to library mode.')
       logger.info('[DockerService] Kiwix migration to library mode complete.')
     } catch (error: any) {
       logger.error(`[DockerService] Kiwix migration failed: ${error.message}`)
-      await this._cleanupFailedInstallation(SERVICE_NAMES.KIWIX)
+      await this._cleanupFailedInstallation(SERVICE_NAMES.KIWIX, attempt?.id)
+      await attempt?.end()
       throw error
     }
   }
@@ -2206,5 +2291,17 @@ export class DockerService {
       // If run into an error, assume the image does not exist
       return false
     }
+  }
+}
+
+/** A container with the app's name already exists, and this install did not create it. */
+export class ContainerNameTakenError extends Error {
+  constructor(serviceName: string) {
+    super(
+      `A container named "${serviceName}" already exists on this machine, so the app was not installed. ` +
+        `The existing container was left untouched. If it is left over from an earlier install and no ` +
+        `longer needed, remove it (for example with "docker rm -f ${serviceName}"), then click Retry.`
+    )
+    this.name = 'ContainerNameTakenError'
   }
 }
