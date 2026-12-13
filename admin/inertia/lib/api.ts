@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosInstance } from 'axios'
+import type { SetupPlan, SetupStatus } from '../../app/utils/setup_plan'
 import {
   ListCatalogLanguagesResponse,
   ListRemoteZimFilesResponse,
@@ -602,6 +603,27 @@ class API {
     }
   }
 
+  /** Polled by the setup progress page; quiet on failure (no error toast every few seconds). */
+  async getSetupStatus(): Promise<SetupStatus | undefined> {
+    try {
+      const response = await this.client.get<SetupStatus>('/setup/status')
+      return response.data
+    } catch (error) {
+      console.warn('Could not read setup status', error)
+      return undefined
+    }
+  }
+
+  async saveSetupPlan(plan: SetupPlan): Promise<boolean> {
+    try {
+      await this.client.put('/setup/plan', plan)
+      return true
+    } catch (error) {
+      console.error('Could not save the setup plan', error)
+      return false
+    }
+  }
+
   async listCuratedCategories() {
     return catchInternal(async () => {
       const response = await this.client.get<CategoryWithStatus[]>('/easy-setup/curated-categories')
@@ -834,7 +856,7 @@ class API {
       const formData = new FormData()
       formData.append('file', file)
       if (collection) formData.append('collection', collection)
-      const response = await this.client.post<{ message: string; file_path: string }>(
+      const response = await this.client.post<{ message: string; filePath: string; source: string }>(
         '/rag/upload',
         formData,
         {

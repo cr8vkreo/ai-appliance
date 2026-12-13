@@ -106,6 +106,14 @@ documented(
     tags: ['easy-setup'],
   }
 )
+documented(router.get('/api/setup/status', [EasySetupController, 'status']), {
+  summary: 'First-run setup progress: app installs, AI engine readiness, model downloads',
+  tags: ['easy-setup'],
+})
+documented(router.put('/api/setup/plan', [EasySetupController, 'savePlan']), {
+  summary: 'Save the first-run setup plan',
+  tags: ['easy-setup'],
+})
 documented(router.post('/api/manifests/refresh', [EasySetupController, 'refreshManifests']), {
   summary: 'Refresh content manifests',
   tags: ['easy-setup'],

@@ -58,7 +58,7 @@ const InstallActivityFeed: React.FC<InstallActivityFeedProps> = ({ activity, cla
       {withHeader && <h2 className="text-lg font-semibold text-text-primary">Installation Activity</h2>}
       <ul ref={listRef} role="list" className={classNames("space-y-6 text-desert-green max-h-[400px] overflow-y-auto scroll-smooth", withHeader ? 'mt-6' : '')}>
         {activity.map((activityItem, activityItemIdx) => (
-          <li key={activityItem.timestamp} className="relative flex gap-x-4">
+          <li key={`${activityItemIdx}-${activityItem.timestamp}`} className="relative flex gap-x-4">
             <div
               className={classNames(
                 activityItemIdx === activity.length - 1 ? 'h-6' : '-bottom-6',

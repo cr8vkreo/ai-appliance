@@ -45,6 +45,8 @@ export default class RagController {
       jobId: result.jobId,
       fileName,
       filePath: `/${RagService.UPLOADS_STORAGE_PATH}/${fileName}`,
+      // The knowledge-base source id (its path on the server), as used by /rag/files/embed.
+      source: fullPath,
       alreadyProcessing: !result.created,
       ...(collection ? { collection } : {}),
     })
