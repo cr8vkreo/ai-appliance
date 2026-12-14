@@ -47,11 +47,20 @@ export class ChatService {
 
   async getAllSessions() {
     try {
-      const sessions = await ChatSession.query().orderBy('updated_at', 'desc')
+      const sessions = await ChatSession.query().preload('assistant').orderBy('updated_at', 'desc')
       return sessions.map((session) => ({
         id: session.id.toString(),
         title: session.title,
         model: session.model,
+        assistantId: session.assistant_id,
+        assistant: session.assistant
+          ? {
+              id: session.assistant.id,
+              name: session.assistant.name,
+              icon: session.assistant.icon,
+              archived: session.assistant.archived_at !== null,
+            }
+          : null,
         timestamp: session.updated_at.toJSDate(),
         lastMessage: null, // Will be populated from messages if needed
       }))
@@ -65,7 +74,8 @@ export class ChatService {
 
   async getChatSuggestions() {
     try {
-      const models = await this.ollamaService.getModels()
+      // Chat models only: a text-completion model cannot follow the request.
+      const models = await this.ollamaService.getChatModels()
       if (!models || models.length === 0) {
         return [] // If no models are available, return empty suggestions
       }
@@ -186,6 +196,7 @@ export class ChatService {
         id: session.id.toString(),
         title: session.title,
         model: session.model,
+        assistantId: session.assistant_id,
         timestamp: session.updated_at.toJSDate(),
         messages: session.messages.map((msg) => ({
           id: msg.id.toString(),
@@ -205,17 +216,19 @@ export class ChatService {
     }
   }
 
-  async createSession(title: string, model?: string) {
+  async createSession(title: string, model?: string, assistantId?: number) {
     try {
       const session = await ChatSession.create({
         title,
         model: model || null,
+        assistant_id: assistantId ?? null,
       })
 
       return {
         id: session.id.toString(),
         title: session.title,
         model: session.model,
+        assistantId: session.assistant_id,
         timestamp: session.created_at.toJSDate(),
       }
     } catch (error) {

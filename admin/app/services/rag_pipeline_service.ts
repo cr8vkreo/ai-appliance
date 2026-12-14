@@ -22,6 +22,7 @@ import { resolveMinFinalScore } from '../utils/rag_relevance.js'
 import { resolveTasksModel } from '../utils/tasks_model.js'
 import { buildContextBlock, getContextLimitsForModel } from '../utils/rag_prompt.js'
 import { QUERIES_SCHEMA, pickQueries, resolveStructured } from '../utils/structured_output.js'
+import { STRICT_NOT_FOUND_REPLY } from '../utils/assistant_scope.js'
 
 /**
  * Everything that happens between "a user sent a message" and "a payload goes
@@ -37,6 +38,30 @@ import { QUERIES_SCHEMA, pickQueries, resolveStructured } from '../utils/structu
  * quirks are worth fixing but each one changes output, and the point of the
  * harness is to stop changing output without measuring it.
  */
+/**
+ * A question a strict assistant answered with "I couldn't find that in your
+ * documents." carries no information, but left in the history it steers the
+ * next turn's query rewrite back to the unanswered topic (a leave question
+ * after a mileage one was rewritten as a mileage question). Such pairs are
+ * left out of what the model and the rewriter read; the chat still shows them.
+ */
+export function dropNotFoundExchanges(conversation: OllamaChatMessage[]): OllamaChatMessage[] {
+  const out: OllamaChatMessage[] = []
+  for (const msg of conversation) {
+    if (msg.role === 'assistant' && msg.content.trim() === STRICT_NOT_FOUND_REPLY) {
+      if (out.length > 0 && out[out.length - 1].role === 'user') out.pop()
+      continue
+    }
+    out.push(msg)
+  }
+  return out
+}
+
+export const SEARCH_FOUND_NOTHING_NOTE =
+  'Search result for this question: nothing in the documents this assistant may search matched it. ' +
+  'Do not present general knowledge as if it came from those documents. If your instructions limit ' +
+  'you to the documents, say that you could not find the answer in them.'
+
 @inject()
 export class RagPipelineService {
   constructor(
@@ -63,7 +88,7 @@ export class RagPipelineService {
     // Caller-supplied system messages are treated as stable prefix material and
     // stay in front of everything, as before.
     const callerSystem = messages.filter((msg) => msg.role === 'system')
-    const conversation = messages.filter((msg) => msg.role !== 'system')
+    const conversation = dropNotFoundExchanges(messages.filter((msg) => msg.role !== 'system'))
 
     const systemBlocks: OllamaChatMessage[] = [...callerSystem]
 
@@ -82,6 +107,13 @@ export class RagPipelineService {
         logger.debug('[RagPipeline] Injecting NOMAD.md system prompt')
         systemBlocks.unshift({ role: 'system', content: nomadPrompt })
       }
+    }
+
+    // An assistant's own instructions and pinned documents come after the
+    // appliance-wide prompts, so they are the most specific guidance the model
+    // reads. They are stable for the whole chat, which keeps the KV cache warm.
+    if (opts.assistant) {
+      systemBlocks.push(...opts.assistant.systemBlocks)
     }
 
     // The current question is the last user message; everything before it is
@@ -111,6 +143,7 @@ export class RagPipelineService {
       chunksBelowFloor: 0,
       relevanceCheckModel: null,
       chunksRejectedByCheck: 0,
+      searchFoundNothing: false,
     }
 
     // --- Retrieval -------------------------------------------------------
@@ -119,7 +152,7 @@ export class RagPipelineService {
     if (opts.oracleContext) {
       relevantDocs = opts.oracleContext
       trace.retrieved = relevantDocs
-    } else if (opts.skipRetrieval) {
+    } else if (opts.skipRetrieval || opts.assistant?.scope.mode === 'none') {
       // Retrieval turned off by the user (rag.enabled). Bail before the
       // hasDocuments check, the rewrite LLM call and the vector search — the
       // whole point is to spend nothing here. relevantDocs stays empty, so no
@@ -149,7 +182,10 @@ export class RagPipelineService {
           opts.collection,
           undefined,
           minFinalScore,
-          floor
+          floor,
+          opts.assistant
+            ? { scope: opts.assistant.scope, excludeSources: opts.assistant.excludeSources }
+            : undefined
         )
         trace.timings.retrievalMs = Date.now() - retrievalStart
         trace.retrieved = relevantDocs
@@ -170,7 +206,9 @@ export class RagPipelineService {
           const checkModel =
             opts.relevanceCheckModel !== undefined
               ? opts.relevanceCheckModel
-              : await this.relevanceJudge.resolveModel(model)
+              : opts.assistant?.strict
+                ? await this.relevanceJudge.resolveModelForStrict(model)
+                : await this.relevanceJudge.resolveModel(model)
           if (checkModel) {
             const verdict = await this.relevanceJudge.judge(retrievalQuery, relevantDocs, checkModel)
             relevantDocs = verdict.kept
@@ -193,6 +231,22 @@ export class RagPipelineService {
     const limits = getContextLimitsForModel(model, RAG_CONTEXT_LIMITS, modelInfo?.parameterSize)
     trace.contextLimits = limits
     const candidateDocs = relevantDocs.slice(0, limits.maxResults)
+
+    // An assistant whose search found nothing is told so explicitly. Without
+    // this a small model asked to "answer only from the documents" sees no
+    // passages, cannot tell that apart from "no search ran", and answers from
+    // memory as if it were quoting the documents.
+    if (
+      opts.assistant &&
+      opts.assistant.scope.mode !== 'none' &&
+      !opts.skipRetrieval &&
+      !opts.oracleContext &&
+      candidateDocs.length === 0 &&
+      query.content.trim()
+    ) {
+      systemBlocks.push({ role: 'system', content: SEARCH_FOUND_NOTHING_NOTE })
+      trace.searchFoundNothing = true
+    }
 
     const contextWindow = await this.contextWindowService.windowFor(model)
     const ratio = await this.tokenCalibration.ratioFor(model)

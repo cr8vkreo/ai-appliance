@@ -51,6 +51,8 @@ const EXCLUDE_EVAL_FILTER = {
   must_not: [{ key: 'collection', match: { value: KB_EVAL_COLLECTION } }],
 }
 import type { KbIngestStateValue } from '../../types/kb_ingest_state.js'
+import type { RetrievalScope } from '../../types/assistant.js'
+import { buildSearchFilter, isWithinScope } from '../utils/assistant_scope.js'
 import { ZIMExtractionService } from './zim_extraction_service.js'
 import { ZIM_BATCH_SIZE } from '../../constants/zim_extraction.js'
 import { hasMoreArticleBatches } from '../utils/zim_batch_decision.js'
@@ -878,6 +880,39 @@ export class RagService {
    * Orchestrates file type detection and delegates to specialized processors.
    * For ZIM files, supports batch processing via batchOffset parameter.
    */
+  private async extractTextFromBuffer(
+    fileType: ReturnType<typeof determineFileType>,
+    fileBuffer: Buffer
+  ): Promise<string> {
+    switch (fileType) {
+      case 'image':
+        return await this.processImageFile(fileBuffer)
+      case 'pdf':
+        return await this.processPDFFile(fileBuffer)
+      case 'docx':
+        return await this.processDocxFile(fileBuffer)
+      case 'epub':
+        return await this.processEPUBFile(fileBuffer)
+      case 'text':
+      default:
+        return await this.processTextFile(fileBuffer)
+    }
+  }
+
+  /**
+   * The full text of a stored document, extracted exactly as the knowledge base
+   * reads it: text layer for PDFs with OCR for scanned ones, OCR for images,
+   * DOCX/EPUB/plain text. Used for an assistant's pinned documents. Returns null
+   * for ZIM archives and unsupported files, which cannot be pinned.
+   */
+  public async extractFullText(filepath: string): Promise<string | null> {
+    const fileType = determineFileType(filepath)
+    if (fileType === 'unknown' || fileType === 'zim') return null
+    const fileBuffer = await getFile(filepath, 'buffer')
+    if (!fileBuffer) return null
+    return await this.extractTextFromBuffer(fileType, fileBuffer as Buffer)
+  }
+
   public async processAndEmbedFile(
     filepath: string,
     deleteAfterEmbedding: boolean = false,
@@ -916,25 +951,7 @@ export class RagService {
       // Extract text based on file type
       // Report ~10% when extraction begins; actual embedding progress follows via callback
       if (onProgress) await onProgress(10)
-      let extractedText: string
-      switch (fileType) {
-        case 'image':
-          extractedText = await this.processImageFile(fileBuffer!)
-          break
-        case 'pdf':
-          extractedText = await this.processPDFFile(fileBuffer!)
-          break
-        case 'docx':
-          extractedText = await this.processDocxFile(fileBuffer!)
-          break
-        case 'epub':
-          extractedText = await this.processEPUBFile(fileBuffer!)
-          break
-        case 'text':
-        default:
-          extractedText = await this.processTextFile(fileBuffer!)
-          break
-      }
+      const extractedText = await this.extractTextFromBuffer(fileType, fileBuffer!)
 
       // Extraction done — scale remaining embedding progress from 15% to 100%
       if (onProgress) await onProgress(15)
@@ -986,8 +1003,26 @@ export class RagService {
      */
     minFinalScore: number = 0,
     /** Optional sink for the floor's counts; see RetrievalFloorStats. */
-    floorOut?: RetrievalFloorStats
+    floorOut?: RetrievalFloorStats,
+    /**
+     * An assistant's search limits. `scope` restricts the search to chosen
+     * collections or files (or nothing); `excludeSources` leaves out the
+     * assistant's pinned documents, whose full text is already in the prompt.
+     * When a scope is given, `collection` is ignored.
+     */
+    scopeOpts?: { scope?: RetrievalScope; excludeSources?: string[] }
   ): Promise<Array<{ text: string; score: number; metadata?: Record<string, any> }>> {
+    const searchFilter = buildSearchFilter({
+      scope: scopeOpts?.scope,
+      collection: collection ?? null,
+      excludeSources: scopeOpts?.excludeSources,
+    })
+    if (!searchFilter) {
+      // Search mode "none", or a scope with nothing left in it: search nothing.
+      // Never fall back to an unfiltered search.
+      logger.debug('[RAG] Search skipped: the assistant may not search any documents')
+      return []
+    }
     try {
       logger.debug(`[RAG] Starting similarity search for query: "${query}"`)
 
@@ -1060,19 +1095,24 @@ export class RagService {
         limit: searchLimit,
         score_threshold: scoreThreshold,
         with_payload: true,
-        filter: {
-          // Denylist, not allowlist: a point with no `active` field at all
-          // (not yet backfilled) must still be found by default. Search
-          // correctness must never depend on the backfill's timing.
-          must_not: [{ key: 'active', match: { value: false } }],
-          ...(collection ? { must: [{ key: 'collection', match: { value: collection } }] } : {}),
-        },
+        // Inactive files are excluded with a denylist, not an allowlist: a point
+        // with no `active` field at all (not yet backfilled) must still be found
+        // by default. See buildSearchFilter for the scope rules.
+        filter: searchFilter as any,
       })
 
       logger.debug(`[RAG] Found ${searchResults.length} results above threshold ${scoreThreshold}`)
 
+      // Belt and braces for scoped assistants: whatever the filter let through,
+      // a passage outside the scope (or from a pinned document) is dropped here.
+      const scopedResults = scopeOpts?.scope
+        ? searchResults.filter((r) =>
+            isWithinScope(r.payload as any, scopeOpts.scope, scopeOpts.excludeSources ?? [])
+          )
+        : searchResults
+
       // Map results with metadata for reranking
-      const resultsWithMetadata: RAGResult[] = searchResults.map((result) => ({
+      const resultsWithMetadata: RAGResult[] = scopedResults.map((result) => ({
         text: (result.payload?.text as string) || '',
         score: result.score,
         keywords: (result.payload?.keywords as string) || '',

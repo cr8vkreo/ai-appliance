@@ -18,6 +18,15 @@ import { EmbedJobWithProgress, FileWarningsResult, StoredFileInfo } from '../../
 import type { CategoryWithStatus, ContentUpdateCheckResult, ResourceUpdateInfo } from '../../types/collections'
 import type { TutorialItem, TutorialUploadResult } from '../../types/tutorials'
 import { catchInternal } from './util'
+import type {
+  AssistantChatStatus,
+  AssistantImportPreview,
+  AssistantInput,
+  AssistantSummary,
+  AssistantWarning,
+  PinnedBudget,
+} from '../../types/assistant'
+import type { AssistantTemplate } from '../../constants/assistant_templates'
 import { NomadChatResponse, NomadInstalledModel, NomadOllamaModel, OllamaChatRequest } from '../../types/ollama'
 import type { ChatSource } from '../../types/chat'
 import { chatStreamErrorMessage } from './chat_stream.js'
@@ -373,6 +382,8 @@ class API {
         id: string
         title: string
         model: string | null
+        assistantId: number | null
+        assistant: { id: number; name: string; icon: string | null; archived: boolean } | null
         timestamp: string
         lastMessage: string | null
       }>>('/chat/sessions')
@@ -386,6 +397,7 @@ class API {
         id: string
         title: string
         model: string | null
+        assistantId: number | null
         timestamp: string
         messages: Array<{
           id: string
@@ -398,14 +410,15 @@ class API {
     })()
   }
 
-  async createChatSession(title: string, model?: string) {
+  async createChatSession(title: string, model?: string, assistantId?: number | null) {
     return catchInternal(async () => {
       const response = await this.client.post<{
         id: string
         title: string
         model: string | null
+        assistantId: number | null
         timestamp: string
-      }>('/chat/sessions', { title, model })
+      }>('/chat/sessions', { title, model, ...(assistantId ? { assistantId } : {}) })
       return response.data
     })()
   }
@@ -630,6 +643,143 @@ class API {
       return error instanceof AxiosError && error.response?.data?.message
         ? String(error.response.data.message)
         : 'Your choices could not be saved. Check that the appliance is running and try again.'
+    }
+  }
+
+  // ---- Assistants -------------------------------------------------------
+
+  /** Turn a failed request into the plain-language message the server sent. */
+  private errorMessage(error: unknown, fallback: string): string {
+    if (error instanceof AxiosError) {
+      const data = error.response?.data
+      if (data?.message) return String(data.message)
+      if (Array.isArray(data?.errors) && data.errors[0]?.message) return String(data.errors[0].message)
+      if (data?.error) return String(data.error)
+    }
+    return fallback
+  }
+
+  async listAssistants(includeArchived = false) {
+    const res = await this.client.get<{ assistants: AssistantSummary[]; templates: AssistantTemplate[] }>(
+      '/assistants',
+      { params: includeArchived ? { archived: 'true' } : {} }
+    )
+    return res.data
+  }
+
+  async getAssistant(id: number) {
+    return (await this.client.get<AssistantSummary>(`/assistants/${id}`)).data
+  }
+
+  async saveAssistant(
+    id: number | null,
+    input: AssistantInput
+  ): Promise<{ ok: true; assistant: AssistantSummary } | { ok: false; message: string }> {
+    try {
+      const res = id
+        ? await this.client.put<AssistantSummary>(`/assistants/${id}`, input)
+        : await this.client.post<AssistantSummary>('/assistants', input)
+      return { ok: true, assistant: res.data }
+    } catch (error) {
+      return { ok: false, message: this.errorMessage(error, 'The assistant could not be saved. Try again.') }
+    }
+  }
+
+  async archiveAssistant(id: number): Promise<boolean> {
+    try {
+      await this.client.delete(`/assistants/${id}`)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async getAssistantStatus(id: number, model?: string | null) {
+    return (
+      await this.client.get<AssistantChatStatus>(`/assistants/${id}/status`, {
+        params: model ? { model } : {},
+      })
+    ).data
+  }
+
+  async getAssistantWarnings(id: number) {
+    return (await this.client.get<{ warnings: AssistantWarning[] }>(`/assistants/${id}/warnings`)).data.warnings
+  }
+
+  async getAssistantBudget(body: {
+    model?: string | null
+    instructions?: string | null
+    pinnedSources?: string[]
+    assistantId?: number | null
+  }): Promise<{ ok: true; budget: PinnedBudget } | { ok: false; message: string }> {
+    try {
+      return { ok: true, budget: (await this.client.post<PinnedBudget>('/assistants/budget', body)).data }
+    } catch (error) {
+      return { ok: false, message: this.errorMessage(error, 'Could not work out the room left.') }
+    }
+  }
+
+  async previewAssistantPin(
+    source: string
+  ): Promise<{ ok: true; fileName: string; charCount: number } | { ok: false; message: string }> {
+    try {
+      const res = await this.client.post<{ fileName: string; charCount: number }>('/assistants/pin-preview', { source })
+      return { ok: true, ...res.data }
+    } catch (error) {
+      return { ok: false, message: this.errorMessage(error, 'That document could not be read.') }
+    }
+  }
+
+  /** Download an assistants file in the browser. */
+  async exportAssistants(ids: number[]): Promise<string | null> {
+    try {
+      const res = await this.client.post('/assistants/export', { ids }, { responseType: 'blob' })
+      const disposition = String(res.headers['content-disposition'] ?? '')
+      const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'assistants.assistants.json'
+      const url = URL.createObjectURL(res.data as Blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      return null
+    } catch (error) {
+      if (error instanceof AxiosError && error.response?.data instanceof Blob) {
+        try {
+          return JSON.parse(await error.response.data.text()).message ?? 'Export failed.'
+        } catch {}
+      }
+      return this.errorMessage(error, 'Export failed. Try again.')
+    }
+  }
+
+  async previewAssistantImport(
+    file: File
+  ): Promise<{ ok: true; preview: AssistantImportPreview } | { ok: false; message: string }> {
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await this.client.post<AssistantImportPreview>('/assistants/import/preview', form)
+      return { ok: true, preview: res.data }
+    } catch (error) {
+      return { ok: false, message: this.errorMessage(error, 'This file could not be read.') }
+    }
+  }
+
+  async applyAssistantImport(
+    file: File,
+    indexes: number[]
+  ): Promise<{ ok: true; created: AssistantSummary[] } | { ok: false; message: string }> {
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      form.append('indexes', indexes.join(','))
+      const res = await this.client.post<{ created: AssistantSummary[] }>('/assistants/import', form)
+      return { ok: true, created: res.data.created }
+    } catch (error) {
+      return { ok: false, message: this.errorMessage(error, 'The import failed. Nothing was changed.') }
     }
   }
 

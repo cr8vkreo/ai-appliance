@@ -36,4 +36,7 @@ export interface ChatSession {
   title: string
   lastMessage?: string
   timestamp: Date
+  /** Set when the chat belongs to an assistant. */
+  assistantId?: number | null
+  assistant?: { id: number; name: string; icon: string | null; archived: boolean } | null
 }

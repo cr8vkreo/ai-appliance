@@ -3,6 +3,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { ChatService } from '#services/chat_service'
 import { createSessionSchema, updateSessionSchema, addMessageSchema } from '#validators/chat'
 import KVStore from '#models/kv_store'
+import Assistant from '#models/assistant'
 import { SystemService } from '#services/system_service'
 import { SERVICE_NAMES } from '../../constants/service_names.js'
 import logger from '@adonisjs/core/services/logger'
@@ -53,9 +54,16 @@ export default class ChatsController {
   async store({ request, response }: HttpContext) {
     try {
       const data = await request.validateUsing(createSessionSchema)
-      const session = await this.chatService.createSession(data.title, data.model)
+      if (data.assistantId) {
+        const assistant = await Assistant.find(data.assistantId)
+        if (!assistant || assistant.archived_at || assistant.type !== 'assistant') {
+          return response.status(422).json({ error: 'That assistant is not available.' })
+        }
+      }
+      const session = await this.chatService.createSession(data.title, data.model, data.assistantId)
       return response.status(201).json(session)
     } catch (error) {
+      if ((error as any)?.code === 'E_VALIDATION_ERROR') throw error
       logger.error({ err: error }, '[ChatsController] Failed to create session')
       return response.status(500).json({
         error: 'Failed to create session',

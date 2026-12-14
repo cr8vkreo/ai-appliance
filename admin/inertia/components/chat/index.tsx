@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import ChatSidebar from './ChatSidebar'
 import ChatInterface from './ChatInterface'
@@ -14,6 +14,7 @@ import { useSystemSetting } from '~/hooks/useSystemSetting'
 import Switch from '~/components/inputs/Switch'
 import InfoTooltip from '~/components/InfoTooltip'
 import { abortActiveStream, clearStreamIfCurrent } from './stream_abort'
+import AssistantChatBar from '../assistants/AssistantChatBar'
 
 interface ChatProps {
   enabled: boolean
@@ -39,6 +40,14 @@ export default function Chat({
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [selectedModel, setSelectedModel] = useState<string>('')
   const [collectionFilter, setCollectionFilter] = useState<string>('')
+  // The assistant of the chat on screen. For a new chat it is chosen from the
+  // sidebar (or ?assistant= in the URL); for an existing chat it comes from the
+  // session. Null means a normal chat that searches the whole Knowledge Base.
+  const [activeAssistantId, setActiveAssistantId] = useState<number | null>(() => {
+    if (isInModal || typeof window === 'undefined') return null
+    const id = Number(new URLSearchParams(window.location.search).get('assistant'))
+    return Number.isInteger(id) && id > 0 ? id : null
+  })
   const [pendingModelSwitch, setPendingModelSwitch] = useState<string | null>(null)
   const pageLoadNormalizedRef = useRef(false)
   const [isStreamingResponse, setIsStreamingResponse] = useState(false)
@@ -79,8 +88,17 @@ export default function Chat({
         model: s.model || undefined,
         timestamp: new Date(s.timestamp),
         lastMessage: s.lastMessage || undefined,
+        assistantId: s.assistantId ?? null,
+        assistant: s.assistant ?? null,
       })) || [],
   })
+
+  const { data: assistantsData } = useQuery({
+    queryKey: ['assistants'],
+    queryFn: () => api.listAssistants(),
+    enabled: enabled && !isInModal,
+  })
+  const assistants = assistantsData?.assistants ?? []
 
   const activeSession = sessions.find((s) => s.id === activeSessionId)
 
@@ -126,12 +144,42 @@ export default function Chat({
     refetchInterval: 15000,
   })
 
-  const { data: installedModels = [], isLoading: isLoadingModels } = useQuery({
+  const { data: allInstalledModels = [], isLoading: isLoadingModels } = useQuery({
     queryKey: ['installedModels'],
     queryFn: () => api.getInstalledModels(),
     enabled,
     select: (data) => data || [],
   })
+  // Text-completion (base) models continue text instead of answering, so they
+  // are never offered for chat or picked as the default.
+  const installedModels = useMemo(
+    () => allInstalledModels.filter((m) => m.chat !== false),
+    [allInstalledModels]
+  )
+  // Set when the saved default was a text model, so chats moved to a chat model.
+  const [textDefaultNotice, setTextDefaultNotice] = useState<{ from: string; to: string } | null>(null)
+
+  // What the header shows for the active assistant, measured for the model in use.
+  const { data: assistantStatus, isLoading: assistantStatusLoading } = useQuery({
+    queryKey: ['assistant-status', activeAssistantId, selectedModel],
+    queryFn: () => api.getAssistantStatus(activeAssistantId!, selectedModel || null),
+    enabled: enabled && activeAssistantId !== null,
+    refetchInterval: 30_000,
+  })
+  // The model this chat really uses: an assistant may set its own.
+  const chatModel =
+    activeAssistantId !== null && assistantStatus?.effectiveModel ? assistantStatus.effectiveModel : selectedModel
+  const modelSetByAssistant = activeAssistantId !== null && !!assistantStatus?.assistant.model
+
+  // Clear ?assistant= from the address bar once it has been read.
+  useEffect(() => {
+    if (isInModal) return
+    const url = new URL(window.location.href)
+    if (url.searchParams.has('assistant')) {
+      url.searchParams.delete('assistant')
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    }
+  }, [isInModal])
 
   const { data: knownCollections = [] } = useQuery({
     queryKey: ['kbCollections'],
@@ -155,9 +203,9 @@ export default function Chat({
   }, [installedModels])
 
   const selectedModelSupportsThinking =
-    installedModels.find((m) => m.name === selectedModel)?.thinking === true
+    installedModels.find((m) => m.name === chatModel)?.thinking === true
   const selectedModelVisionCapability =
-    installedModels.find((m) => m.name === selectedModel)?.vision ?? 'unknown'
+    installedModels.find((m) => m.name === chatModel)?.vision ?? 'unknown'
 
   // Effective thinking preference for a model: explicit override wins, else the global default.
   const effectiveThinking = useCallback(
@@ -244,10 +292,18 @@ export default function Chat({
       if (lastModel && installedModels.some((m) => m.name === lastModel)) {
         setSelectedModel(lastModel)
       } else {
-        setSelectedModel(installedModels[0].name)
+        // A saved default that is a text model is replaced (and saved) by a chat
+        // model; the notice above the chat says so once.
+        // Same family first (llama3.1:8b-text-q4_1 → llama3.1:latest), else the first chat model.
+        const family = lastModel?.split(':')[0]
+        const fallback = (installedModels.find((m) => m.name.split(':')[0] === family) ?? installedModels[0]).name
+        if (lastModel && allInstalledModels.some((m) => m.name === lastModel && m.chat === false)) {
+          setTextDefaultNotice({ from: lastModel, to: fallback })
+        }
+        setSelectedModel(fallback)
       }
     }
-  }, [installedModels, selectedModel, lastModelSetting])
+  }, [installedModels, allInstalledModels, selectedModel, lastModelSetting])
 
   // Persist model selection
   useEffect(() => {
@@ -319,8 +375,21 @@ export default function Chat({
     abortCurrentStream()
     setIsStreamingResponse(false)
     setActiveSessionId(null)
+    setActiveAssistantId(null)
     setMessages([])
   }, [abortCurrentStream])
+
+  // A new chat with an assistant; the session is created on the first message.
+  const handleStartAssistantChat = useCallback(
+    (assistantId: number) => {
+      abortCurrentStream()
+      setIsStreamingResponse(false)
+      setActiveSessionId(null)
+      setActiveAssistantId(assistantId)
+      setMessages([])
+    },
+    [abortCurrentStream]
+  )
 
   const handleClearHistory = useCallback(() => {
     openModal(
@@ -366,8 +435,13 @@ export default function Chat({
         setMessages([])
       }
 
-      // Set the model to match the session's model if it exists and is available
-      if (sessionData?.model) {
+      // Continue the chat with the assistant it belongs to, if any.
+      setActiveAssistantId(sessionData?.assistantId ?? null)
+
+      // Set the model to match the session's model if it exists and is available.
+      // An assistant chat's model is decided by the assistant, so it does not
+      // change the default model used for normal chats.
+      if (sessionData?.model && !sessionData.assistantId) {
         setSelectedModel(sessionData.model)
       }
 
@@ -406,7 +480,7 @@ export default function Chat({
       if (!sessionId) {
         let newSession: Awaited<ReturnType<typeof api.createChatSession>> | undefined
         try {
-          newSession = await api.createChatSession('New Chat', selectedModel)
+          newSession = await api.createChatSession('New Chat', chatModel, activeAssistantId)
         } catch {
           newSession = undefined
         }
@@ -457,11 +531,13 @@ export default function Chat({
         try {
           await api.streamChatMessage(
             {
-              model: selectedModel || 'llama3.2',
+              model: chatModel || 'llama3.2',
               messages: chatMessages,
               stream: true,
-              sessionId: sessionId ? Number(sessionId) : undefined, think: effectiveThinking(selectedModel),
-              collection: collectionFilter || undefined,
+              sessionId: sessionId ? Number(sessionId) : undefined, think: effectiveThinking(chatModel),
+              // An assistant's search limits are applied on the appliance; the
+              // "Search in" choice only applies to normal chats.
+              collection: activeAssistantId ? undefined : collectionFilter || undefined,
               images: images.map((image) => image.file),
             },
             (chunkContent, chunkThinking, done) => {
@@ -565,16 +641,16 @@ export default function Chat({
       } else {
         // Non-streaming (legacy) path
         chatMutation.mutate({
-          model: selectedModel || 'llama3.2',
+          model: chatModel || 'llama3.2',
           messages: chatMessages,
           sessionId: sessionId ? Number(sessionId) : undefined,
-          think: effectiveThinking(selectedModel),
-          collection: collectionFilter || undefined,
+          think: effectiveThinking(chatModel),
+          collection: activeAssistantId ? undefined : collectionFilter || undefined,
           images: images.map((image) => image.file),
         })
       }
     },
-    [activeSessionId, messages, selectedModel, collectionFilter, chatMutation, queryClient, streamingEnabled, effectiveThinking, abortCurrentStream]
+    [activeSessionId, activeAssistantId, messages, chatModel, collectionFilter, chatMutation, queryClient, streamingEnabled, effectiveThinking, abortCurrentStream]
   )
 
 
@@ -624,6 +700,9 @@ export default function Chat({
           onSessionSelect={handleSessionSelect}
           onNewChat={handleNewChat}
           onClearHistory={handleClearHistory}
+          assistants={assistants}
+          activeAssistantId={activeAssistantId}
+          onStartAssistantChat={handleStartAssistantChat}
           isInModal={isInModal}
           isMobileOpen={isMobileSidebarOpen}
           onMobileClose={() => setIsMobileSidebarOpen(false)}
@@ -638,6 +717,27 @@ export default function Chat({
         )}
         <div className="flex-1 flex flex-col min-h-0 min-w-0">
           <KbPolicyPromptBanner />
+          {textDefaultNotice && (
+            <div
+              role="status"
+              className="flex items-start gap-3 border-b border-border-subtle bg-sky-50 px-4 py-2.5 text-sm text-sky-900 dark:bg-sky-950/40 dark:text-sky-100 sm:px-6"
+            >
+              <span className="flex-1">
+                Your default model, <strong>{textDefaultNotice.from}</strong>, is a text-completion model: it
+                continues text instead of answering questions, so chats now use{' '}
+                <strong>{textDefaultNotice.to}</strong>. You can choose another chat model in the Model menu, or
+                download one in Models &amp; Settings.
+              </span>
+              <button
+                type="button"
+                onClick={() => setTextDefaultNotice(null)}
+                className="rounded p-0.5 opacity-70 hover:opacity-100"
+                aria-label="Dismiss"
+              >
+                <IconX className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
           <div className="px-3 sm:px-6 py-3 border-b border-border-subtle bg-surface-secondary flex flex-wrap items-center justify-between gap-2 min-h-[75px] flex-shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <button
@@ -651,7 +751,8 @@ export default function Chat({
                 <IconMenu2 className="h-6 w-6 text-text-muted" aria-hidden="true" />
               </button>
               <h2 className="text-lg font-semibold text-text-primary truncate">
-                {activeSession?.title || 'New Chat'}
+                {activeSession?.title ||
+                  (activeAssistantId && assistantStatus ? `New chat with ${assistantStatus.assistant.name}` : 'New Chat')}
               </h2>
             </div>
             <div className="flex items-center gap-2 sm:gap-4 min-w-0">
@@ -667,7 +768,7 @@ export default function Chat({
                   {remoteStatus?.connected === false ? 'Remote Disconnected' : 'Remote Connected'}
                 </span>
               )}
-              {ragEnabled && (
+              {ragEnabled && activeAssistantId === null && (
                 <div className="flex items-center gap-2">
                   <label htmlFor="collection-select" className="text-sm text-text-secondary">
                     Search in:
@@ -692,7 +793,16 @@ export default function Chat({
                 {isLoadingModels ? (
                   <div className="text-sm text-text-muted">Loading models...</div>
                 ) : installedModels.length === 0 ? (
-                  <div className="text-sm text-red-600">No models installed</div>
+                  <div className="text-sm text-red-600">
+                    {allInstalledModels.length > 0 ? 'No chat models installed' : 'No models installed'}
+                  </div>
+                ) : modelSetByAssistant ? (
+                  <span
+                    className="rounded-lg border border-border-default bg-surface-primary px-3 py-1.5 text-sm text-text-primary"
+                    title="Set by this assistant. Change it in the assistant's settings."
+                  >
+                    {chatModel}
+                  </span>
                 ) : (
                   <select
                     id="model-select"
@@ -732,8 +842,8 @@ export default function Chat({
                   />
                   <Switch
                     id="chat-thinking-toggle"
-                    checked={effectiveThinking(selectedModel)}
-                    onChange={(v) => setModelThinking(selectedModel, v)}
+                    checked={effectiveThinking(chatModel)}
+                    onChange={(v) => setModelThinking(chatModel, v)}
                   />
                 </div>
               )}
@@ -753,6 +863,9 @@ export default function Chat({
               )}
             </div>
           </div>
+          {activeAssistantId !== null && (
+            <AssistantChatBar status={assistantStatus} loading={assistantStatusLoading} />
+          )}
           <ChatInterface
             messages={messages}
             onSendMessage={handleSendMessage}

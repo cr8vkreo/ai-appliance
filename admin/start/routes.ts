@@ -7,6 +7,7 @@
 |
 */
 import ChatsController from '#controllers/chats_controller'
+import AssistantsController from '#controllers/assistants_controller'
 import DocsController from '#controllers/docs_controller'
 import TutorialsController from '#controllers/tutorials_controller'
 import DownloadsController from '#controllers/downloads_controller'
@@ -23,6 +24,12 @@ import CollectionUpdatesController from '#controllers/collection_updates_control
 import ZimController from '#controllers/zim_controller'
 import router from '@adonisjs/core/services/router'
 import transmit from '@adonisjs/transmit/services/main'
+import {
+  assistantBudgetValidator,
+  assistantExportValidator,
+  assistantPinPreviewValidator,
+  assistantValidator,
+} from '#validators/assistant'
 import { documented } from '#start/openapi/documented'
 import {
   remoteDownloadWithMetadataValidator,
@@ -88,6 +95,9 @@ router.on('/about').renderInertia('about')
 router.get('/chat', [ChatsController, 'inertia'])
 router.get('/supply-depot', [SupplyDepotController, 'index'])
 router.get('/knowledge-base', [ChatsController, 'knowledgeBase'])
+router.get('/assistants', [AssistantsController, 'pageIndex'])
+router.get('/assistants/new', [AssistantsController, 'pageNew'])
+router.get('/assistants/:id/edit', [AssistantsController, 'pageEdit'])
 router.on('/documents').renderInertia('documents')
 router.get('/tutorials', [TutorialsController, 'index'])
 router.get('/tutorials/view/*', [TutorialsController, 'view'])
@@ -285,6 +295,64 @@ router
     })
   })
   .prefix('/api/ai')
+
+router
+  .group(() => {
+    documented(router.get('/', [AssistantsController, 'index']), {
+      summary: 'List assistants and the starter templates',
+      tags: ['assistants'],
+    })
+    documented(router.post('/', [AssistantsController, 'store']), {
+      summary: 'Create an assistant',
+      tags: ['assistants'],
+      request: assistantValidator,
+    })
+    documented(router.post('/budget', [AssistantsController, 'budget']), {
+      summary: 'How much room pinned documents leave for the conversation',
+      tags: ['assistants'],
+      request: assistantBudgetValidator,
+    })
+    documented(router.post('/pin-preview', [AssistantsController, 'previewPin']), {
+      summary: 'Read a document to pin and report its size',
+      tags: ['assistants'],
+      request: assistantPinPreviewValidator,
+    })
+    documented(router.post('/export', [AssistantsController, 'export']), {
+      summary: 'Export assistants, with their pinned documents, as a file',
+      tags: ['assistants'],
+      request: assistantExportValidator,
+    })
+    documented(router.post('/import/preview', [AssistantsController, 'importPreview']), {
+      summary: 'Show what importing an assistants file would create (multipart: file)',
+      tags: ['assistants'],
+    })
+    documented(router.post('/import', [AssistantsController, 'importApply']), {
+      summary: 'Import an assistants file (multipart: file, optional indexes)',
+      tags: ['assistants'],
+    })
+    documented(router.get('/:id', [AssistantsController, 'show']), {
+      summary: 'Get an assistant',
+      tags: ['assistants'],
+    })
+    documented(router.put('/:id', [AssistantsController, 'update']), {
+      summary: 'Update an assistant',
+      tags: ['assistants'],
+      request: assistantValidator,
+    })
+    documented(router.delete('/:id', [AssistantsController, 'destroy']), {
+      summary: 'Archive an assistant (its chats keep working)',
+      tags: ['assistants'],
+    })
+    documented(router.get('/:id/status', [AssistantsController, 'status']), {
+      summary: 'Chat-header status: effective model, search scope, room left and warnings',
+      tags: ['assistants'],
+    })
+    documented(router.get('/:id/warnings', [AssistantsController, 'warnings']), {
+      summary: 'Warnings about pinned or searchable documents',
+      tags: ['assistants'],
+    })
+  })
+  .prefix('/api/assistants')
 
 router
   .group(() => {

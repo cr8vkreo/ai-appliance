@@ -60,6 +60,10 @@ export type NomadInstalledModel = {
   // Capability detection is authoritative for Ollama and llama.cpp. Other OpenAI-compatible
   // backends report "unknown" so the user can still try an image-capable model.
   vision?: ModelVisionCapability
+  /** false for text-completion/base models, which are never offered for chat. */
+  chat?: boolean
+  /** e.g. "3.2B", from /api/show. */
+  parameterSize?: string
 }
 
 export type NomadChatResponse = {
