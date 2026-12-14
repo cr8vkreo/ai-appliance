@@ -37,6 +37,11 @@ import { QUERIES_SCHEMA, pickQueries, resolveStructured } from '../utils/structu
  * quirks are worth fixing but each one changes output, and the point of the
  * harness is to stop changing output without measuring it.
  */
+export const SEARCH_FOUND_NOTHING_NOTE =
+  'Search result for this question: nothing in the documents this assistant may search matched it. ' +
+  'Do not present general knowledge as if it came from those documents. If your instructions limit ' +
+  'you to the documents, say that you could not find the answer in them.'
+
 @inject()
 export class RagPipelineService {
   constructor(
@@ -203,6 +208,21 @@ export class RagPipelineService {
     const limits = getContextLimitsForModel(model, RAG_CONTEXT_LIMITS, modelInfo?.parameterSize)
     trace.contextLimits = limits
     const candidateDocs = relevantDocs.slice(0, limits.maxResults)
+
+    // An assistant whose search found nothing is told so explicitly. Without
+    // this a small model asked to "answer only from the documents" sees no
+    // passages, cannot tell that apart from "no search ran", and answers from
+    // memory as if it were quoting the documents.
+    if (
+      opts.assistant &&
+      opts.assistant.scope.mode !== 'none' &&
+      !opts.skipRetrieval &&
+      !opts.oracleContext &&
+      candidateDocs.length === 0 &&
+      query.content.trim()
+    ) {
+      systemBlocks.push({ role: 'system', content: SEARCH_FOUND_NOTHING_NOTE })
+    }
 
     const contextWindow = await this.contextWindowService.windowFor(model)
     const ratio = await this.tokenCalibration.ratioFor(model)

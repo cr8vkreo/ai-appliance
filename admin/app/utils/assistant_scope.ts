@@ -133,6 +133,11 @@ export function capacityFor(contextWindow: number): number {
   return Math.max(0, contextWindow - reserve)
 }
 
+export function countWords(text: string): number {
+  const m = text.match(/\S+/g)
+  return m ? m.length : 0
+}
+
 /** Roughly 0.75 words per token for English prose; only used for wording. */
 export function tokensToWords(tokens: number): number {
   return Math.round((tokens * 0.75) / 10) * 10
@@ -159,6 +164,7 @@ export function assessPinnedBudget(input: {
     source: p.source,
     fileName: p.fileName,
     tokens: estimateTokens(renderPinnedBlock([p]), ratio),
+    words: countWords(p.content),
   }))
   const pinnedTokens = input.pins.length > 0 ? estimateTokens(renderPinnedBlock(input.pins), ratio) : 0
 
@@ -171,7 +177,7 @@ export function assessPinnedBudget(input: {
 
   const roomLeftFraction = Math.max(0, 1 - usedFraction)
   const pct = (f: number) => `${Math.round(f * 100)}%`
-  const pinnedWords = tokensToWords(pinnedTokens)
+  const pinnedWords = perPin.reduce((n, p) => n + p.words, 0)
   let message: string
   if (level === 'over') {
     message =

@@ -1,0 +1,3 @@
+
+# OCR language data that tesseract.js downloads and caches on first use
+*.traineddata

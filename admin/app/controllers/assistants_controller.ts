@@ -26,6 +26,26 @@ export default class AssistantsController {
     }
   }
 
+  // ---- Pages ---------------------------------------------------------------
+
+  async pageIndex({ inertia }: HttpContext) {
+    return inertia.render('assistants/index')
+  }
+
+  async pageNew({ inertia, request }: HttpContext) {
+    const key = String(request.input('template', ''))
+    const template = ASSISTANT_TEMPLATES.find((t) => t.key === key) ?? null
+    return inertia.render('assistants/edit', { assistant: null, template })
+  }
+
+  async pageEdit({ inertia, params, response }: HttpContext) {
+    const a = await this.assistants.find(Number(params.id))
+    if (!a || a.type !== 'assistant') return response.redirect('/assistants')
+    return inertia.render('assistants/edit', { assistant: this.assistants.toSummary(a), template: null })
+  }
+
+  // ---- API -----------------------------------------------------------------
+
   async index({ request }: HttpContext) {
     const includeArchived = request.input('archived') === 'true'
     return { assistants: await this.assistants.list(includeArchived), templates: ASSISTANT_TEMPLATES }

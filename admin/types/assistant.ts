@@ -26,7 +26,7 @@ export type PinnedBudget = {
   baseTokens: number
   instructionsTokens: number
   pinnedTokens: number
-  perPin: Array<{ source: string; fileName: string; tokens: number }>
+  perPin: Array<{ source: string; fileName: string; tokens: number; words: number }>
   /** Share of capacity used by base + instructions + pinned, 0..1+. */
   usedFraction: number
   /** Share of capacity left for the question, the conversation and passages. */

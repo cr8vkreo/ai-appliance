@@ -1,4 +1,5 @@
 import {
+  IconMessage,
   IconSparkles,
   IconMessageChatbot,
   IconFileText,
@@ -90,6 +91,7 @@ import {
  * very limited subset of the full Tabler Icons library.
  */
 export const icons = {
+  IconMessage,
   IconSparkles,
   IconMessageChatbot,
   IconFileText,
