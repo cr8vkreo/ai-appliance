@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased
+## Version 2.1.0 - December 14, 2026
 
 ### Features
 - **Assistants**: optional, saved chat setups for recurring jobs. Each has its own name, icon, instructions and AI model. A normal New chat still searches the whole Knowledge Base.
