@@ -22,6 +22,7 @@ import { resolveMinFinalScore } from '../utils/rag_relevance.js'
 import { resolveTasksModel } from '../utils/tasks_model.js'
 import { buildContextBlock, getContextLimitsForModel } from '../utils/rag_prompt.js'
 import { QUERIES_SCHEMA, pickQueries, resolveStructured } from '../utils/structured_output.js'
+import { STRICT_NOT_FOUND_REPLY } from '../utils/assistant_scope.js'
 
 /**
  * Everything that happens between "a user sent a message" and "a payload goes
@@ -37,6 +38,25 @@ import { QUERIES_SCHEMA, pickQueries, resolveStructured } from '../utils/structu
  * quirks are worth fixing but each one changes output, and the point of the
  * harness is to stop changing output without measuring it.
  */
+/**
+ * A question a strict assistant answered with "I couldn't find that in your
+ * documents." carries no information, but left in the history it steers the
+ * next turn's query rewrite back to the unanswered topic (a leave question
+ * after a mileage one was rewritten as a mileage question). Such pairs are
+ * left out of what the model and the rewriter read; the chat still shows them.
+ */
+export function dropNotFoundExchanges(conversation: OllamaChatMessage[]): OllamaChatMessage[] {
+  const out: OllamaChatMessage[] = []
+  for (const msg of conversation) {
+    if (msg.role === 'assistant' && msg.content.trim() === STRICT_NOT_FOUND_REPLY) {
+      if (out.length > 0 && out[out.length - 1].role === 'user') out.pop()
+      continue
+    }
+    out.push(msg)
+  }
+  return out
+}
+
 export const SEARCH_FOUND_NOTHING_NOTE =
   'Search result for this question: nothing in the documents this assistant may search matched it. ' +
   'Do not present general knowledge as if it came from those documents. If your instructions limit ' +
@@ -68,7 +88,7 @@ export class RagPipelineService {
     // Caller-supplied system messages are treated as stable prefix material and
     // stay in front of everything, as before.
     const callerSystem = messages.filter((msg) => msg.role === 'system')
-    const conversation = messages.filter((msg) => msg.role !== 'system')
+    const conversation = dropNotFoundExchanges(messages.filter((msg) => msg.role !== 'system'))
 
     const systemBlocks: OllamaChatMessage[] = [...callerSystem]
 
@@ -123,6 +143,7 @@ export class RagPipelineService {
       chunksBelowFloor: 0,
       relevanceCheckModel: null,
       chunksRejectedByCheck: 0,
+      searchFoundNothing: false,
     }
 
     // --- Retrieval -------------------------------------------------------
@@ -185,7 +206,9 @@ export class RagPipelineService {
           const checkModel =
             opts.relevanceCheckModel !== undefined
               ? opts.relevanceCheckModel
-              : await this.relevanceJudge.resolveModel(model)
+              : opts.assistant?.strict
+                ? await this.relevanceJudge.resolveModelForStrict(model)
+                : await this.relevanceJudge.resolveModel(model)
           if (checkModel) {
             const verdict = await this.relevanceJudge.judge(retrievalQuery, relevantDocs, checkModel)
             relevantDocs = verdict.kept
@@ -222,6 +245,7 @@ export class RagPipelineService {
       query.content.trim()
     ) {
       systemBlocks.push({ role: 'system', content: SEARCH_FOUND_NOTHING_NOTE })
+      trace.searchFoundNothing = true
     }
 
     const contextWindow = await this.contextWindowService.windowFor(model)

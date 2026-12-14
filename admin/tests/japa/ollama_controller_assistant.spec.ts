@@ -8,12 +8,19 @@ import assert from 'node:assert/strict'
 import { test } from '@japa/runner'
 import OllamaController from '../../app/controllers/ollama_controller.js'
 
-function harness(assistantContext: any) {
-  const calls: { buildPrompt?: any; chatModel?: string; chatCalled: boolean } = { chatCalled: false }
+function harness(assistantContext: any, cfg: { searchFoundNothing?: boolean; stream?: boolean } = {}) {
+  const calls: {
+    buildPrompt?: any
+    chatModel?: string
+    chatCalled: boolean
+    saved: Array<[string, string]>
+    written: string[]
+    ended: boolean
+  } = { chatCalled: false, saved: [], written: [], ended: false }
   const body = {
     model: 'page-model',
     messages: [{ role: 'user', content: 'How many days of leave?' }],
-    stream: false,
+    stream: cfg.stream ?? false,
     sessionId: 7,
   }
   const request = {
@@ -25,7 +32,15 @@ function harness(assistantContext: any) {
   let statusCode = 200
   let sent: any
   const response = {
-    response: { setHeader() {}, flushHeaders() {}, write() {}, end() {}, on() {} },
+    response: {
+      setHeader() {},
+      flushHeaders() {},
+      write: (chunk: string) => calls.written.push(chunk),
+      end: () => {
+        calls.ended = true
+      },
+      on() {},
+    },
     status: (code: number) => {
       statusCode = code
       return response
@@ -43,15 +58,35 @@ function harness(assistantContext: any) {
       calls.chatModel = req.model
       return { message: { content: 'Twenty-five days.' } }
     },
+    chatStream: async (req: any) => {
+      calls.chatCalled = true
+      calls.chatModel = req.model
+      return (async function* () {
+        yield { message: { content: 'Twenty-five days.' }, done: true }
+      })()
+    },
   }
   const controller = new OllamaController(
-    { addMessage: async () => undefined, getMessageCount: async () => 4 } as any,
+    {
+      addMessage: async (_id: number, role: string, content: string) => {
+        calls.saved.push([role, content])
+      },
+      getMessageCount: async () => 4,
+      updateSession: async () => undefined,
+    } as any,
     {} as any,
     ollamaService as any,
     {
       buildPrompt: async (messages: unknown, _model: string, opts: any) => {
         calls.buildPrompt = opts
-        return { messages, numCtx: undefined, numPredict: undefined, retrieved: [], injected: [] }
+        return {
+          messages,
+          numCtx: undefined,
+          numPredict: undefined,
+          retrieved: [],
+          injected: [],
+          searchFoundNothing: cfg.searchFoundNothing ?? false,
+        }
       },
     } as any,
     {} as any,
@@ -102,4 +137,45 @@ test('a normal chat (no assistant) keeps the page collection, exactly as before'
   assert.equal(calls.buildPrompt.collection, 'sales')
   assert.equal(calls.buildPrompt.assistant, undefined)
   assert.equal(calls.chatModel, 'page-model')
+})
+
+const scopedPipeline = {
+  systemBlocks: [],
+  scope: { mode: 'scoped', collections: [], sources: ['/kb/leave.txt'] },
+  excludeSources: [],
+}
+
+test('strict assistant + nothing found: replies "I couldn\'t find that in your documents." without calling the model', async () => {
+  const ctx = { assistantId: 3, model: 'assistant-model', strict: true, refusal: null, pipeline: scopedPipeline }
+  const { result, calls } = await harness(ctx, { searchFoundNothing: true }).run()
+  assert.equal(calls.chatCalled, false, 'the model must not be called')
+  assert.equal((result as any).message.content, "I couldn't find that in your documents.")
+  assert.deepEqual((result as any).sources, [])
+  assert.deepEqual(calls.saved, [
+    ['user', 'How many days of leave?'],
+    ['assistant', "I couldn't find that in your documents."],
+  ])
+})
+
+test('strict reply also works when streaming', async () => {
+  const ctx = { assistantId: 3, model: 'assistant-model', strict: true, refusal: null, pipeline: scopedPipeline }
+  const { calls } = await harness(ctx, { searchFoundNothing: true, stream: true }).run()
+  assert.equal(calls.chatCalled, false)
+  assert.equal(calls.ended, true)
+  assert.equal(calls.written.length, 1)
+  const event = JSON.parse(calls.written[0].replace(/^data: /, ''))
+  assert.equal(event.message.content, "I couldn't find that in your documents.")
+  assert.equal(event.done, true)
+})
+
+test('strict assistant that found passages answers normally with the model', async () => {
+  const ctx = { assistantId: 3, model: 'assistant-model', strict: true, refusal: null, pipeline: scopedPipeline }
+  const { calls } = await harness(ctx, { searchFoundNothing: false }).run()
+  assert.equal(calls.chatCalled, true)
+})
+
+test('non-strict assistant that found nothing still asks the model (with the "found nothing" note)', async () => {
+  const ctx = { assistantId: 3, model: 'assistant-model', strict: false, refusal: null, pipeline: scopedPipeline }
+  const { calls } = await harness(ctx, { searchFoundNothing: true }).run()
+  assert.equal(calls.chatCalled, true)
 })

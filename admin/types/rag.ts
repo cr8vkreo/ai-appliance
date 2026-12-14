@@ -139,6 +139,11 @@ export type PipelineOptions = {
     scope: RetrievalScope
     /** Pinned documents: already in the prompt in full, so not searched. */
     excludeSources: string[]
+    /**
+     * "Say so, don't guess": the relevance check always runs, so a passage that
+     * merely shares words with the question does not count as found.
+     */
+    strict?: boolean
   }
 }
 
@@ -175,6 +180,8 @@ export type PipelineTrace = {
   relevanceCheckModel: string | null
   /** Chunks the check dropped after the floor had kept them. */
   chunksRejectedByCheck: number
+  /** An assistant's search ran and found no passages (strict assistants then reply without the model). */
+  searchFoundNothing?: boolean
   /**
    * What the budget planner decided: how the window was spent and what was left
    * out. Undefined only when planning was bypassed. The eval harness reads this

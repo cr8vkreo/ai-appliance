@@ -11,6 +11,8 @@ export type AssistantTemplate = {
   description: string
   instructions: string
   searchMode: AssistantSearchMode
+  /** "When nothing relevant is found: say so, don't guess." */
+  strict: boolean
   /** Shown on the template card: what the user still has to choose. */
   setupHint: string
 }
@@ -22,6 +24,7 @@ export const ASSISTANT_TEMPLATES: AssistantTemplate[] = [
     icon: 'IconBook',
     description: 'Answers strictly from your documents and says so when they do not cover a question.',
     searchMode: 'scoped',
+    strict: true,
     setupHint: 'Choose the collections or files it may search.',
     instructions: [
       'Answer only from the document passages provided to you. Do not use outside knowledge, and do not guess.',
@@ -36,6 +39,7 @@ export const ASSISTANT_TEMPLATES: AssistantTemplate[] = [
     icon: 'IconClipboardCheck',
     description: 'Checks a draft you paste in against your pinned guidelines and lists what to fix.',
     searchMode: 'none',
+    strict: false,
     setupHint: 'Pin the guideline documents it should check against.',
     instructions: [
       'You review text the user pastes in against the pinned guidelines.',
@@ -53,6 +57,7 @@ export const ASSISTANT_TEMPLATES: AssistantTemplate[] = [
     icon: 'IconPencil',
     description: 'Writes new drafts that follow the structure and tone of your pinned examples.',
     searchMode: 'all',
+    strict: false,
     setupHint: 'Pin one or more example documents to copy the format from.',
     instructions: [
       'You write drafts that follow the format of the pinned example documents.',

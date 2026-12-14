@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import ChatSidebar from './ChatSidebar'
 import ChatInterface from './ChatInterface'
@@ -144,12 +144,20 @@ export default function Chat({
     refetchInterval: 15000,
   })
 
-  const { data: installedModels = [], isLoading: isLoadingModels } = useQuery({
+  const { data: allInstalledModels = [], isLoading: isLoadingModels } = useQuery({
     queryKey: ['installedModels'],
     queryFn: () => api.getInstalledModels(),
     enabled,
     select: (data) => data || [],
   })
+  // Text-completion (base) models continue text instead of answering, so they
+  // are never offered for chat or picked as the default.
+  const installedModels = useMemo(
+    () => allInstalledModels.filter((m) => m.chat !== false),
+    [allInstalledModels]
+  )
+  // Set when the saved default was a text model, so chats moved to a chat model.
+  const [textDefaultNotice, setTextDefaultNotice] = useState<{ from: string; to: string } | null>(null)
 
   // What the header shows for the active assistant, measured for the model in use.
   const { data: assistantStatus, isLoading: assistantStatusLoading } = useQuery({
@@ -284,10 +292,18 @@ export default function Chat({
       if (lastModel && installedModels.some((m) => m.name === lastModel)) {
         setSelectedModel(lastModel)
       } else {
-        setSelectedModel(installedModels[0].name)
+        // A saved default that is a text model is replaced (and saved) by a chat
+        // model; the notice above the chat says so once.
+        // Same family first (llama3.1:8b-text-q4_1 → llama3.1:latest), else the first chat model.
+        const family = lastModel?.split(':')[0]
+        const fallback = (installedModels.find((m) => m.name.split(':')[0] === family) ?? installedModels[0]).name
+        if (lastModel && allInstalledModels.some((m) => m.name === lastModel && m.chat === false)) {
+          setTextDefaultNotice({ from: lastModel, to: fallback })
+        }
+        setSelectedModel(fallback)
       }
     }
-  }, [installedModels, selectedModel, lastModelSetting])
+  }, [installedModels, allInstalledModels, selectedModel, lastModelSetting])
 
   // Persist model selection
   useEffect(() => {
@@ -701,6 +717,27 @@ export default function Chat({
         )}
         <div className="flex-1 flex flex-col min-h-0 min-w-0">
           <KbPolicyPromptBanner />
+          {textDefaultNotice && (
+            <div
+              role="status"
+              className="flex items-start gap-3 border-b border-border-subtle bg-sky-50 px-4 py-2.5 text-sm text-sky-900 dark:bg-sky-950/40 dark:text-sky-100 sm:px-6"
+            >
+              <span className="flex-1">
+                Your default model, <strong>{textDefaultNotice.from}</strong>, is a text-completion model: it
+                continues text instead of answering questions, so chats now use{' '}
+                <strong>{textDefaultNotice.to}</strong>. You can choose another chat model in the Model menu, or
+                download one in Models &amp; Settings.
+              </span>
+              <button
+                type="button"
+                onClick={() => setTextDefaultNotice(null)}
+                className="rounded p-0.5 opacity-70 hover:opacity-100"
+                aria-label="Dismiss"
+              >
+                <IconX className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
           <div className="px-3 sm:px-6 py-3 border-b border-border-subtle bg-surface-secondary flex flex-wrap items-center justify-between gap-2 min-h-[75px] flex-shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <button
@@ -756,7 +793,9 @@ export default function Chat({
                 {isLoadingModels ? (
                   <div className="text-sm text-text-muted">Loading models...</div>
                 ) : installedModels.length === 0 ? (
-                  <div className="text-sm text-red-600">No models installed</div>
+                  <div className="text-sm text-red-600">
+                    {allInstalledModels.length > 0 ? 'No chat models installed' : 'No models installed'}
+                  </div>
                 ) : modelSetByAssistant ? (
                   <span
                     className="rounded-lg border border-border-default bg-surface-primary px-3 py-1.5 text-sm text-text-primary"

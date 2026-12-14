@@ -74,7 +74,8 @@ export class ChatService {
 
   async getChatSuggestions() {
     try {
-      const models = await this.ollamaService.getModels()
+      // Chat models only: a text-completion model cannot follow the request.
+      const models = await this.ollamaService.getChatModels()
       if (!models || models.length === 0) {
         return [] // If no models are available, return empty suggestions
       }

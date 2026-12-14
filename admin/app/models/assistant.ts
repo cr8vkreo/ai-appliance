@@ -50,6 +50,10 @@ export default class Assistant extends BaseModel {
   @column()
   declare model: string | null
 
+  /** When nothing relevant is found, reply "I couldn't find that…" without calling the model. */
+  @column({ consume: (v: unknown) => Boolean(v) })
+  declare strict_no_guess: boolean
+
   @column()
   declare template_key: string | null
 

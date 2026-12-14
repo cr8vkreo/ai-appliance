@@ -1,3 +1,4 @@
+import { parameterBillions, STRICT_RECOMMENDED_MIN_BILLIONS } from '../../../app/utils/chat_models'
 import { Head, router } from '@inertiajs/react'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -47,6 +48,7 @@ export default function AssistantEditor({ assistant, template }: Props) {
   const [scopeCollections, setScopeCollections] = useState<string[]>(assistant?.scopeCollections ?? [])
   const [scopeSources, setScopeSources] = useState<string[]>(assistant?.scopeSources ?? [])
   const [model, setModel] = useState<string>(assistant?.model ?? '')
+  const [strict, setStrict] = useState<boolean>(assistant?.strict ?? template?.strict ?? false)
   const [templateKey, setTemplateKey] = useState<string | null>(template?.key ?? assistant?.templateKey ?? null)
   const [pins, setPins] = useState<PinRow[]>(
     (assistant?.pins ?? []).map((p) => ({ ...p, reading: false }))
@@ -65,6 +67,8 @@ export default function AssistantEditor({ assistant, template }: Props) {
   const { data: installedModels = [] } = useQuery({
     queryKey: ['installedModels'],
     queryFn: async () => (await api.getInstalledModels()) ?? [],
+    // Text-completion models cannot hold a conversation, so they are never offered.
+    select: (list) => list.filter((m) => m.chat !== false),
   })
   const { data: lastModelSetting } = useSystemSetting({ key: 'chat.lastModel' })
   const defaultModelName =
@@ -108,6 +112,7 @@ export default function AssistantEditor({ assistant, template }: Props) {
     setDescription(t?.description ?? '')
     setInstructions(t?.instructions ?? '')
     setSearchMode(t?.searchMode ?? 'all')
+    setStrict(t?.strict ?? false)
   }
 
   async function togglePin(source: string) {
@@ -133,6 +138,14 @@ export default function AssistantEditor({ assistant, template }: Props) {
   const toggle = (list: string[], value: string) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
 
+  // "Answer only from my documents" with a small model: suggest 8B or larger.
+  const effectiveModel = model || defaultModelName || ''
+  const effectiveInfo = installedModels.find((m) => m.name === effectiveModel)
+  const effectiveBillions = parameterBillions(effectiveInfo?.parameterSize ?? effectiveInfo?.details?.parameter_size, effectiveModel)
+  const answerOnly = searchMode !== 'none' && (strict || templateKey === 'answer-from-documents')
+  const smallModelTip =
+    answerOnly && effectiveBillions !== null && effectiveBillions < STRICT_RECOMMENDED_MIN_BILLIONS ? effectiveModel : null
+
   const scopeEmpty = searchMode === 'scoped' && scopeCollections.length === 0 && scopeSources.length === 0
   const stillReading = pins.some((p) => p.reading)
   const canSave = name.trim().length > 0 && !scopeEmpty && !stillReading && budget?.level !== 'over' && !saving
@@ -151,6 +164,7 @@ export default function AssistantEditor({ assistant, template }: Props) {
       model: model || null,
       templateKey,
       pinnedSources: pins.map((p) => p.source),
+      strict: searchMode !== 'none' && strict,
     })
     setSaving(false)
     if (res.ok) router.visit(`/chat?assistant=${res.assistant.id}`)
@@ -389,6 +403,27 @@ export default function AssistantEditor({ assistant, template }: Props) {
                 </p>
               </div>
             )}
+            {searchMode !== 'none' && (
+              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-border-default p-3">
+                <input
+                  id="a-strict"
+                  type="checkbox"
+                  checked={strict}
+                  onChange={(e) => setStrict(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-border-default"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-text-primary">
+                    When nothing relevant is found: say so, don't guess
+                  </span>
+                  <span className="mt-0.5 block text-xs text-text-secondary">
+                    Found passages are first checked for relevance. If none are relevant, the assistant replies "I
+                    couldn't find that in your documents." itself; the AI model never writes an answer, so it can't
+                    fill the gap from general knowledge.
+                  </span>
+                </span>
+              </label>
+            )}
             {pins.length > 0 && searchMode !== 'none' && (
               <p className="mt-3 text-xs text-text-muted">
                 Pinned documents are not searched as well: they are already read in full.
@@ -414,6 +449,15 @@ export default function AssistantEditor({ assistant, template }: Props) {
                 <option value={model}>{model} (not installed)</option>
               )}
             </select>
+            {smallModelTip && (
+              <p
+                data-testid="small-model-tip"
+                className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:bg-sky-950/40 dark:text-sky-100"
+              >
+                Tip: {smallModelTip} is a small model. For answers strictly from your documents, an 8B or larger
+                model (for example llama3.1:8b) follows the instructions much more reliably.
+              </p>
+            )}
           </Card>
         </div>
 

@@ -68,12 +68,15 @@ type PinState = 'ok' | 'deleted' | 'inactive' | 'replaced'
 export type AssistantChatContext = {
   assistantId: number
   model: string
+  /** Reply "I couldn't find that in your documents." without the model when the search finds nothing. */
+  strict: boolean
   /** Set when the chat must not be sent; the reason, in plain words. */
   refusal: string | null
   pipeline: {
     systemBlocks: Array<{ role: 'system'; content: string }>
     scope: RetrievalScope
     excludeSources: string[]
+    strict: boolean
   }
 }
 
@@ -128,6 +131,7 @@ export class AssistantService {
       scopeSources: a.scope_sources,
       model: a.model,
       templateKey: a.template_key,
+      strict: Boolean(a.strict_no_guess),
       archived: a.archived_at !== null,
       pins: (a.pins ?? []).map((p) => ({
         source: p.source,
@@ -230,7 +234,8 @@ export class AssistantService {
 
   private async installedModelNames(): Promise<string[] | null> {
     try {
-      return (await this.ollamaService.getModels()).map((m) => m.name)
+      // Chat models only: a text-completion model is never used for a chat.
+      return (await this.ollamaService.getChatModels()).map((m) => m.name)
     } catch {
       return null
     }
@@ -353,6 +358,7 @@ export class AssistantService {
       a.scope_collections = input.searchMode === 'scoped' ? scopeCollections : []
       a.scope_sources = input.searchMode === 'scoped' ? scopeSources : []
       a.model = input.model?.trim() || null
+      a.strict_no_guess = input.searchMode !== 'none' && Boolean(input.strict)
       if (!assistant) a.template_key = input.templateKey ?? null
       await a.save()
 
@@ -558,6 +564,7 @@ export class AssistantService {
     return {
       assistantId: a.id,
       model,
+      strict: a.search_mode !== 'none' && Boolean(a.strict_no_guess),
       refusal:
         budget.level === 'over'
           ? `${a.name}: ${budget.message} Nothing was sent, so no text was cut off.`
@@ -567,6 +574,7 @@ export class AssistantService {
         scope: scopeFromAssistant(a),
         // Every pinned source, usable or not: their passages are never searched.
         excludeSources: a.pins.map((p) => p.source),
+        strict: a.search_mode !== 'none' && Boolean(a.strict_no_guess),
       },
     }
   }
@@ -624,6 +632,7 @@ export class AssistantService {
         scopeFiles,
         model: a.model,
         templateKey: a.template_key,
+        strict: Boolean(a.strict_no_guess),
         pins,
       })
     }
@@ -824,6 +833,7 @@ export class AssistantService {
             scope_sources: entry.searchMode === 'scoped' ? scopeSources : [],
             model: entry.model,
             template_key: entry.templateKey,
+            strict_no_guess: entry.searchMode !== 'none' && Boolean(entry.strict),
           },
           { client: trx }
         )
@@ -919,6 +929,7 @@ export function parseExportFile(raw: unknown, errors: string[]): AssistantExport
       scopeFiles: (Array.isArray(a.scopeFiles) ? a.scopeFiles : []).map(doc).filter((d): d is AssistantExportDocument => !!d),
       model: str(a.model, 255),
       templateKey: str(a.templateKey, 64),
+      strict: a.strict === true,
       pins,
     })
   }

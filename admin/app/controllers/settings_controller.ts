@@ -39,7 +39,11 @@ export default class SettingsController {
       query: null,
       limit: 15,
     })
-    const installedModels = await this.ollamaService.getModels().catch(() => [])
+    // Each model is marked chat/not chat, so text-completion models can be labelled and kept out of pickers.
+    const installedModels = await this.ollamaService
+      .getModels()
+      .then((models) => this.ollamaService.annotateChatModels(models))
+      .catch(() => [])
     const chatSuggestionsEnabled = await KVStore.getValue('chat.suggestionsEnabled')
     const aiAssistantCustomName = await KVStore.getValue('ai.assistantCustomName')
     const remoteOllamaUrl = await KVStore.getValue('ai.remoteOllamaUrl')

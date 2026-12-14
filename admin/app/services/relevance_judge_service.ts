@@ -54,6 +54,15 @@ export class RelevanceJudgeService {
     return resolveTasksModel(this.ollamaService, chatModel, undefined, '[RAG]')
   }
 
+  /**
+   * The judge model for a strict assistant: used even when the relevance check
+   * is switched off for normal chats, because "nothing relevant found" has to
+   * mean relevant, not merely sharing words with the question.
+   */
+  async resolveModelForStrict(chatModel: string): Promise<string | null> {
+    return (await this.resolveModel(chatModel)) ?? resolveTasksModel(this.ollamaService, chatModel, undefined, '[RAG]')
+  }
+
   async judge(question: string, chunks: RetrievedChunk[], model: string): Promise<JudgeResult> {
     const started = Date.now()
     const unjudged = (): JudgeResult => ({

@@ -5,6 +5,7 @@ import { TokenCalibrationService } from '#services/token_calibration_service'
 import { RagPipelineService } from '#services/rag_pipeline_service'
 import { RagService } from '#services/rag_service'
 import { AssistantService } from '#services/assistant_service'
+import { STRICT_NOT_FOUND_REPLY } from '../utils/assistant_scope.js'
 import Service from '#models/service'
 import KVStore from '#models/kv_store'
 import { downloadModelNameSchema, modelNameSchema } from '#validators/download'
@@ -232,6 +233,34 @@ export default class OllamaController {
           userContent = lastUserMsg.content
           await this.chatService.addMessage(sessionId, 'user', userContent)
         }
+      }
+
+      // A strict assistant whose search found nothing answers itself. The model
+      // is not called at all, so it cannot fill the gap from general knowledge.
+      if (assistantContext?.strict && trace.searchFoundNothing) {
+        const reply = {
+          model: reqData.model,
+          created_at: new Date().toISOString(),
+          message: { role: 'assistant' as const, content: STRICT_NOT_FOUND_REPLY },
+          done: true,
+          done_reason: 'stop',
+        }
+        if (sessionId) {
+          await this.chatService.addMessage(sessionId, 'assistant', STRICT_NOT_FOUND_REPLY, [])
+          if (userContent && (await this.chatService.getMessageCount(sessionId)) <= 2) {
+            // No model call means no generated title: use the question itself.
+            const title = userContent.replace(/\s+/g, ' ').trim()
+            await this.chatService
+              .updateSession(sessionId, { title: title.length > 60 ? `${title.slice(0, 57)}…` : title })
+              .catch(() => undefined)
+          }
+        }
+        if (reqData.stream) {
+          response.response.write(`data: ${JSON.stringify(reply)}\n\n`)
+          response.response.end()
+          return
+        }
+        return { ...reply, sources: [] }
       }
 
       if (reqData.stream) {
@@ -571,7 +600,9 @@ export default class OllamaController {
     const capabilities = await Promise.all(
       models.map((m) => this.ollamaService.getModelCapabilities(m.name, m))
     )
-    return models.map((m, i) => ({ ...m, ...capabilities[i] }))
+    // `chat: false` marks text-completion/base models, which the pages never offer for chat.
+    const annotated = await this.ollamaService.annotateChatModels(models)
+    return models.map((m, i) => ({ ...m, ...capabilities[i], chat: annotated[i].chat, parameterSize: annotated[i].parameterSize }))
   }
 
 }

@@ -239,7 +239,10 @@ export default function ModelsPage(props: {
 
   const tasksModelOptions = [
     { value: '', label: 'Use the chat model' },
-    ...props.models.installedModels.map((model) => ({ value: model.name, label: model.name })),
+    // Titles and search rewrites need a model that follows instructions: no text-completion models.
+    ...props.models.installedModels
+      .filter((model) => model.chat !== false || model.name === tasksModel)
+      .map((model) => ({ value: model.name, label: model.chat === false ? `${model.name} (text model, not for chat)` : model.name })),
     ...(tasksModel && !props.models.installedModels.some((m) => m.name === tasksModel)
       ? [{ value: tasksModel, label: `${tasksModel} (not installed)`, disabled: true }]
       : []),
@@ -444,6 +447,14 @@ export default function ModelsPage(props: {
                     <tr key={model.name} className="hover:bg-surface-secondary">
                       <td className="px-4 py-3">
                         <span className="text-sm font-medium text-text-primary">{model.name}</span>
+                        {model.chat === false && (
+                          <span
+                            className="ml-2 rounded bg-surface-secondary px-1.5 py-0.5 text-xs text-text-muted"
+                            title="A text-completion model: it continues text instead of answering, so it is not offered for chat."
+                          >
+                            Text model · not for chat
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span className="text-sm text-text-secondary">

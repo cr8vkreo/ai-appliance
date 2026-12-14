@@ -64,6 +64,8 @@ export type AssistantSummary = {
   scopeSources: string[]
   model: string | null
   templateKey: string | null
+  /** When nothing relevant is found: say so, don't guess. */
+  strict: boolean
   archived: boolean
   pins: AssistantPinSummary[]
   updatedAt: string
@@ -94,6 +96,7 @@ export type AssistantInput = {
   model?: string | null
   templateKey?: string | null
   pinnedSources?: string[]
+  strict?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -131,6 +134,7 @@ export type AssistantExportEntry = {
   scopeFiles: AssistantExportDocument[]
   model: string | null
   templateKey: string | null
+  strict?: boolean
   pins: Array<AssistantExportDocument & { text: string; contentHash: string }>
 }
 

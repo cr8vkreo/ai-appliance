@@ -12,6 +12,7 @@ const assistantFields = {
   model: vine.string().trim().maxLength(255).nullable().optional(),
   templateKey: vine.string().trim().maxLength(64).nullable().optional(),
   pinnedSources: vine.array(vine.string().trim().maxLength(1024)).maxLength(20).optional(),
+  strict: vine.boolean().optional(),
 }
 
 export const assistantValidator = vine.compile(vine.object(assistantFields))

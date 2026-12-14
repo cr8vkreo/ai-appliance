@@ -41,7 +41,8 @@ export default class EasySetupController {
     if (aiInstalled || remoteOllamaUrl) {
       try {
         // getModels() leaves out the embedding model the knowledge base uses.
-        installedModels = (await this.ollamaService.getModels()).map((m) => m.name)
+        // Chat models only: text-completion models are never offered or kept as the default.
+        installedModels = (await this.ollamaService.getChatModels()).map((m) => m.name)
       } catch (error) {
         logger.warn(`[Setup] Could not list installed models: ${(error as Error).message}`)
       }

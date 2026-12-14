@@ -14,6 +14,9 @@ import type {
 import { MAX_RESPONSE_RESERVE, RESPONSE_RESERVE_FRACTION } from './context_budget.js'
 import { estimateMessagesTokens, estimateTokens } from './token_estimate.js'
 
+/** The reply a strict assistant gives itself when its search finds nothing. */
+export const STRICT_NOT_FOUND_REPLY = "I couldn't find that in your documents."
+
 // ---------------------------------------------------------------------------
 // Scope → Qdrant filter
 

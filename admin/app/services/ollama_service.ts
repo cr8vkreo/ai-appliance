@@ -9,6 +9,7 @@ import { compatSamplerParams, nativeSamplerOptions, readModelfileSamplers } from
 import { NomadOllamaModel, SamplerProfile } from '../../types/ollama.js'
 import { EMBEDDING_MODEL_NAME } from '../../constants/ollama.js'
 import { applianceModelCatalog } from '../utils/model_catalog.js'
+import { isChatModel } from '../utils/chat_models.js'
 import logger from '@adonisjs/core/services/logger'
 import axios from 'axios'
 import { DownloadModelJob } from '#jobs/download_model_job'
@@ -56,6 +57,10 @@ export type NomadModelInfo = {
    * because the key names are architecture-prefixed and vary by family.
    */
   rawModelInfo?: Record<string, any>
+  /** The chat template, when the backend reports one; tells chat models from base models. */
+  template?: string
+  /** Capabilities reported by /api/show, e.g. ['completion', 'tools']. */
+  capabilities?: string[]
 }
 
 export type NomadInstalledModel = {
@@ -904,6 +909,8 @@ export class OllamaService {
         modelfileNumCtx: readModelfileNumCtx(data.parameters),
         modelfileSamplers: readModelfileSamplers(data.parameters),
         rawModelInfo: data.model_info,
+        template: typeof data.template === 'string' ? data.template : undefined,
+        capabilities: Array.isArray(data.capabilities) ? data.capabilities : undefined,
       }
       this.modelInfoCache.set(modelName, info)
       return info
@@ -1250,6 +1257,31 @@ export class OllamaService {
       )
     }
     return toUnload
+  }
+
+  /**
+   * Mark each model as a chat model or not (text-completion/base models are
+   * not), using the chat template from /api/show with the name as a fallback.
+   * See utils/chat_models.ts.
+   */
+  public async annotateChatModels<T extends { name: string }>(
+    models: T[]
+  ): Promise<Array<T & { chat: boolean; parameterSize?: string }>> {
+    return await Promise.all(
+      models.map(async (m) => {
+        const info = await this.getModelInfo(m.name).catch(() => ({}) as NomadModelInfo)
+        return {
+          ...m,
+          chat: isChatModel({ name: m.name, template: info.template, capabilities: info.capabilities }),
+          parameterSize: info.parameterSize,
+        }
+      })
+    )
+  }
+
+  /** Installed models that can hold a conversation (no text-completion or embedding models). */
+  public async getChatModels(): Promise<NomadInstalledModel[]> {
+    return (await this.annotateChatModels(await this.getModels())).filter((m) => m.chat)
   }
 
   public async getModels(includeEmbeddings = false): Promise<NomadInstalledModel[]> {
