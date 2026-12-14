@@ -4,6 +4,7 @@ import { OllamaService, type NomadChatUsage } from '#services/ollama_service'
 import { TokenCalibrationService } from '#services/token_calibration_service'
 import { RagPipelineService } from '#services/rag_pipeline_service'
 import { RagService } from '#services/rag_service'
+import { AssistantService } from '#services/assistant_service'
 import Service from '#models/service'
 import KVStore from '#models/kv_store'
 import { downloadModelNameSchema, modelNameSchema } from '#validators/download'
@@ -37,7 +38,8 @@ export default class OllamaController {
     private ollamaService: OllamaService,
     private ragPipelineService: RagPipelineService,
     private ragService: RagService,
-    private tokenCalibration: TokenCalibrationService
+    private tokenCalibration: TokenCalibrationService,
+    private assistantService?: AssistantService
   ) { }
 
   async availableModels({ request }: HttpContext) {
@@ -125,6 +127,21 @@ export default class OllamaController {
       await cleanupUploadedImages()
     }
 
+    // A chat that belongs to an assistant: its instructions, pinned documents,
+    // search scope and model come from the saved assistant, looked up from the
+    // chat session on the server. The request's "Search in" collection is
+    // ignored for these chats, so the page can never widen an assistant's scope.
+    const assistantContext = this.assistantService
+      ? await this.assistantService.resolveChatContext(reqData.sessionId, reqData.model)
+      : null
+    if (assistantContext) {
+      reqData.model = assistantContext.model
+      if (assistantContext.refusal) {
+        // Refuse rather than silently cutting the pinned text to fit.
+        return response.status(422).send({ message: assistantContext.refusal })
+      }
+    }
+
     const modelCapabilities = await this.ollamaService.getModelCapabilities(reqData.model)
     if (
       normalizedImages.length > 0 &&
@@ -157,8 +174,9 @@ export default class OllamaController {
       // behaviour from before the toggle existed.
       const ragEnabled = (await KVStore.getValue('rag.enabled')) ?? true
       const trace = await this.ragPipelineService.buildPrompt(reqData.messages, reqData.model, {
-        collection: collectionFilter ?? undefined,
+        collection: assistantContext ? undefined : (collectionFilter ?? undefined),
         skipRetrieval: !ragEnabled,
+        assistant: assistantContext?.pipeline,
       })
       reqData.messages = trace.messages
       const numCtx = trace.numCtx

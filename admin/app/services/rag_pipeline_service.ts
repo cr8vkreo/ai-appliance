@@ -84,6 +84,13 @@ export class RagPipelineService {
       }
     }
 
+    // An assistant's own instructions and pinned documents come after the
+    // appliance-wide prompts, so they are the most specific guidance the model
+    // reads. They are stable for the whole chat, which keeps the KV cache warm.
+    if (opts.assistant) {
+      systemBlocks.push(...opts.assistant.systemBlocks)
+    }
+
     // The current question is the last user message; everything before it is
     // history. A conversation with no user message at all still has to produce a
     // valid payload, so fall back to an empty question.
@@ -119,7 +126,7 @@ export class RagPipelineService {
     if (opts.oracleContext) {
       relevantDocs = opts.oracleContext
       trace.retrieved = relevantDocs
-    } else if (opts.skipRetrieval) {
+    } else if (opts.skipRetrieval || opts.assistant?.scope.mode === 'none') {
       // Retrieval turned off by the user (rag.enabled). Bail before the
       // hasDocuments check, the rewrite LLM call and the vector search — the
       // whole point is to spend nothing here. relevantDocs stays empty, so no
@@ -149,7 +156,10 @@ export class RagPipelineService {
           opts.collection,
           undefined,
           minFinalScore,
-          floor
+          floor,
+          opts.assistant
+            ? { scope: opts.assistant.scope, excludeSources: opts.assistant.excludeSources }
+            : undefined
         )
         trace.timings.retrievalMs = Date.now() - retrievalStart
         trace.retrieved = relevantDocs

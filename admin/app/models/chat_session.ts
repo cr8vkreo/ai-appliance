@@ -1,7 +1,8 @@
 import { DateTime } from 'luxon'
-import { BaseModel, column, hasMany, SnakeCaseNamingStrategy } from '@adonisjs/lucid/orm'
-import type { HasMany } from '@adonisjs/lucid/types/relations'
+import { BaseModel, belongsTo, column, hasMany, SnakeCaseNamingStrategy } from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import ChatMessage from './chat_message.js'
+import Assistant from './assistant.js'
 
 export default class ChatSession extends BaseModel {
   static namingStrategy = new SnakeCaseNamingStrategy()
@@ -14,6 +15,13 @@ export default class ChatSession extends BaseModel {
 
   @column()
   declare model: string | null
+
+  /** The assistant this chat belongs to; null for a normal chat. */
+  @column()
+  declare assistant_id: number | null
+
+  @belongsTo(() => Assistant, { foreignKey: 'assistant_id' })
+  declare assistant: BelongsTo<typeof Assistant>
 
   @hasMany(() => ChatMessage, {
     foreignKey: 'session_id',

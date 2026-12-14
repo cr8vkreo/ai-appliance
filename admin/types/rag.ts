@@ -1,3 +1,4 @@
+import type { RetrievalScope } from './assistant.js'
 import type { OllamaChatMessage } from './ollama.js'
 import type { BudgetTrace, RagPlacement } from '../app/utils/context_budget.js'
 
@@ -130,6 +131,15 @@ export type PipelineOptions = {
    *  user's `rag.relevanceCheck` setting; the eval harness passes an explicit
    *  value for the same reason it pins `minFinalScore`. */
   relevanceCheckModel?: string | null
+  /** The chat's assistant, resolved on the server from the chat session (never
+   *  from the request body): its instructions and pinned documents are added as
+   *  system blocks, and its scope limits the search. */
+  assistant?: {
+    systemBlocks: Array<{ role: 'system'; content: string }>
+    scope: RetrievalScope
+    /** Pinned documents: already in the prompt in full, so not searched. */
+    excludeSources: string[]
+  }
 }
 
 /**

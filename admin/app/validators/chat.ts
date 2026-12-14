@@ -4,6 +4,8 @@ export const createSessionSchema = vine.compile(
   vine.object({
     title: vine.string().trim().minLength(1).maxLength(200),
     model: vine.string().trim().optional(),
+    /** Start the chat with this assistant; it stays with the chat for good. */
+    assistantId: vine.number().positive().optional(),
   })
 )
 
